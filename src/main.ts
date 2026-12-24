@@ -506,8 +506,8 @@ function resew() {
 }
 
 const HINTS: Record<'pov' | 'mirror' | 'orbit', string> = {
-  pov: 'Your own eyes. Drag to look, scroll to zoom.',
-  mirror: 'Your bathroom mirror. Your left hand is on the left. Scroll to zoom.',
+  pov: 'Drag to look, scroll to zoom.',
+  mirror: 'Your left hand is on the left. Scroll to zoom.',
   orbit: 'Walk around it. Drag to turn, right-drag to move, scroll to zoom.',
 };
 const HINTS_SHORT: Record<'pov' | 'mirror' | 'orbit', string> = {
