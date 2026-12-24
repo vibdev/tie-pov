@@ -31,21 +31,25 @@ export function installToneCurve() {
 }
 
 const WEAVE_GLSL = /* glsl */ `
-float weaveH(vec2 q) { // basket weave: pairs of threads passing over and under each other
+// Heights come with their exact slope (xy), so each needs working out only once per pixel.
+vec3 weaveH(vec2 q) { // basket weave: pairs of threads passing over and under each other
   vec2 c = floor(q), f = fract(q);
-  if (mod(c.x + c.y, 2.0) > 0.5) f = f.yx;
-  return (0.45 + 0.55 * abs(sin(6.28318 * f.x))) * (0.35 + 0.65 * sin(3.14159 * f.y));
+  bool turn = mod(c.x + c.y, 2.0) > 0.5;
+  if (turn) f = f.yx;
+  float s = sin(6.28318 * f.x);
+  float a = 0.45 + 0.55 * abs(s), b = 0.35 + 0.65 * sin(3.14159 * f.y);
+  vec2 g = vec2(3.4558 * cos(6.28318 * f.x) * sign(s) * b, 2.042 * cos(3.14159 * f.y) * a);
+  return vec3(turn ? g.yx : g, a * b);
 }
-float cnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  #define H(q) fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453)
-  return mix(mix(H(i), H(i + vec2(1, 0)), f.x), mix(H(i + vec2(0, 1)), H(i + vec2(1, 1)), f.x), f.y);
-}
-float creaseH(vec2 q) { return cnoise(q * vec2(16.0, 7.0)) + 0.45 * cnoise(q * vec2(37.0, 15.0) + 7.0); }`;
+vec2 creaseG(vec2 q) { // the slope of a few long, wandering creases
+  vec2 k1 = vec2(46.0, 11.0), k2 = vec2(-17.0, 21.0), k3 = vec2(83.0, -29.0);
+  float p2 = dot(q, k2);
+  return cos(dot(q, k1) + 1.6 * sin(p2)) * (k1 + 1.6 * cos(p2) * k2) + 0.4 * cos(dot(q, k3) + 2.1 * cos(p2 * 1.7)) * k3;
+}`;
 
 /** woven cotton. Geometry must carry a \`cloth\` attribute: position on the cloth, in metres. */
 export function weaveMaterial(color: string, opts: { cell?: number; crease?: number; roughness?: number } = {}) {
-  const { cell = 0.0013, crease = 0.0022, roughness = 0.88 } = opts;
+  const { cell = 0.0013, crease = 0.0008, roughness = 0.88 } = opts;
   const m = new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -69,15 +73,14 @@ export function weaveMaterial(color: string, opts: { cell?: number; crease?: num
             for (int i = 0; i < 2; i++) {
               float w = i == 0 ? 1.0 - k : k;
               if (w < 0.01) continue;
-              float c = cell * exp2(a + float(i));
-              float h0 = weaveH(vCloth / c);
-              dH += w * c * 0.15 * vec2(weaveH((vCloth + dx) / c) - h0, weaveH((vCloth + dy) / c) - h0);
-              hh += w * h0;
+              vec3 h = weaveH(vCloth / (cell * exp2(a + float(i))));
+              dH += w * 0.15 * vec2(dot(h.xy, dx), dot(h.xy, dy));
+              hh += w * h.z;
             }
           }
           dH *= show;
-          float c0 = creaseH(vCloth);
-          dH += ${crease.toFixed(5)} * vec2(creaseH(vCloth + dx) - c0, creaseH(vCloth + dy) - c0);
+          vec2 g = ${crease.toFixed(5)} * creaseG(vCloth);
+          dH += vec2(dot(g, dx), dot(g, dy));
           normal = clothTilt(-vViewPosition, normal, dH, faceDirection);
           diffuseColor.rgb *= mix(0.94, 0.84 + 0.2 * hh, show);
         }`,

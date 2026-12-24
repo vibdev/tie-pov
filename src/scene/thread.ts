@@ -61,7 +61,7 @@ void main() {
     vec3 n = normalize(vN);
     float l = clamp(dot(n, normalize(vec3(-0.35, 0.75, 0.7))), 0.0, 1.0);
     float ply = 0.5 + 0.5 * sin(vAlong * 3.6 + n.x * 2.6); // two strands, twisted
-    vec3 c = mix(vec3(0.89, 0.52, 0.05), vec3(1.0, 0.77, 0.19), smoothstep(0.0, 0.6, l));
+    vec3 c = mix(vec3(0.94, 0.59, 0.08), vec3(1.0, 0.77, 0.19), smoothstep(0.0, 0.6, l));
     c = mix(c, c * vec3(0.9, 0.76, 0.6), 0.5 * smoothstep(0.55, 1.0, ply));
     c = mix(c, vec3(1.0, 0.93, 0.62), 0.55 * pow(l, 6.0));
     float at = 1.0 - smoothstep(0.0, 0.075, abs(vOrder - uHand)); // where the tie is right now

@@ -14,11 +14,13 @@ import { LEFT } from './scene/bodyShape';
 import { initLook, LOOK_IDS } from './looks';
 import { installToneCurve } from './scene/cloth';
 import { buildTailoredBody } from './scene/tailor';
-import { dressSewn, smallScreen } from './scene/sewn';
+import { dressSewn } from './scene/sewn';
 import { Thread, stitchedRing } from './scene/thread';
 
 // deep links: #knot=windsor&step=3&view=mirror
 const params = new URLSearchParams(location.hash.slice(1));
+/** #manual=1: time only advances when a script calls tie.tick(), so captures are exact */
+const manual = params.get('manual') === '1';
 /** "Sewn In" is how the app looks; #look=atelier|woodblock|blueprint|riso|noir still dress it the old ways */
 const sewn = !(LOOK_IDS as readonly string[]).includes(params.get('look') ?? '');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -791,7 +793,6 @@ document.fonts.ready.then(() => frameView()); // the card changes height when it
 const pipEl = $<HTMLButtonElement>('pip');
 const pipCam = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
 const pipBack = new THREE.Color('#2a2521');
-const small = smallScreen();
 let pipFrame = 0, pipOf = '';
 const pipRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const pipQuadCam = new THREE.Camera();
@@ -857,11 +858,11 @@ function renderPip() {
   }
   pipCam.updateProjectionMatrix();
   // drawn into its own picture, then laid into the canvas as an oval, so the mirror can be round.
-  // Small screens refresh it every other frame.
+  // It is refreshed every other frame, which nobody can see and phones are glad of.
   const dpr = renderer.getPixelRatio();
   const W = Math.round(w * dpr), H = Math.round(h * dpr);
   const stale = pipRT.width !== W || pipRT.height !== H || pipOf !== view;
-  if (stale || !small || pipFrame++ % 2 === 0) {
+  if (stale || manual || pipFrame++ % 2 === 0) {
     if (stale) pipRT.setSize(W, H);
     pipOf = view;
     const bg = scene.background;
@@ -907,8 +908,6 @@ if (params.get('fabric')) {
 
 let last = performance.now();
 let frames = 0;
-/** #manual=1: time only advances when a script calls tie.tick(), so captures are exact */
-const manual = params.get('manual') === '1';
 function frame(now: number) {
   if (frames === 3) document.body.classList.add('ready'); // the scene has drawn: lift the loading screen
   if (++frames > 20 && thumbQueue.length && !manual) renderThumb(thumbQueue.shift()!);

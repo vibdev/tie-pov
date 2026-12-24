@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import { oakFloor, paintedWall, windowGobo } from './tailor';
 
-/** small screens get smaller shadow maps: they cannot show the difference, and it keeps them smooth */
-export const smallScreen = () => Math.min(window.screen.width, window.screen.height) < 700;
-
 /** "Sewn In": real cloth by one low morning window. Lights, floor and wall; the shirt is in tailor.ts. */
 export function dressSewn(c: {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; world: THREE.Group; skin: THREE.MeshStandardMaterial;
@@ -25,8 +22,8 @@ export function dressSewn(c: {
   sun.target.position.set(0, -0.04, 0.08);
   sun.map = windowGobo();
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(smallScreen() ? 2048 : 4096);
+  sun.shadow.mapSize.setScalar(2048);
   sun.shadow.camera.near = 0.6; sun.shadow.camera.far = 3;
-  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.0012; sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.0012; sun.shadow.radius = 2;
   c.world.add(sun, sun.target, oakFloor(), paintedWall());
 }

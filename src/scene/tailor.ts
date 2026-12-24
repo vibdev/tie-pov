@@ -128,7 +128,7 @@ export function buildTailoredBody() {
   const seams = new Seams();
   const THREAD = '#b08f58';
   const cotton = weaveMaterial('#f6eedd');
-  const collarCotton = weaveMaterial('#f8f1e2', { cell: 0.001, crease: 0.0004 });
+  const collarCotton = weaveMaterial('#f8f1e2', { cell: 0.001, crease: 0.00012 });
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = cast;
