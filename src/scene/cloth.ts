@@ -37,8 +37,8 @@ vec3 weaveH(vec2 q) { // basket weave: pairs of threads passing over and under e
   bool turn = mod(c.x + c.y, 2.0) > 0.5;
   if (turn) f = f.yx;
   float s = sin(6.28318 * f.x);
-  float a = 0.45 + 0.55 * abs(s), b = 0.35 + 0.65 * sin(3.14159 * f.y);
-  vec2 g = vec2(3.4558 * cos(6.28318 * f.x) * sign(s) * b, 2.042 * cos(3.14159 * f.y) * a);
+  float a = 0.45 + 0.55 * s * s, b = 0.35 + 0.65 * sin(3.14159 * f.y);
+  vec2 g = vec2(6.9115 * s * cos(6.28318 * f.x) * b, 2.042 * cos(3.14159 * f.y) * a);
   return vec3(turn ? g.yx : g, a * b);
 }
 vec2 creaseG(vec2 q) { // the slope of a few long, wandering creases
@@ -64,9 +64,9 @@ export function weaveMaterial(color: string, opts: { cell?: number; crease?: num
           vec2 dx = dFdx(vCloth), dy = dFdy(vCloth);
           float px = max(length(dx), length(dy));
           const float cell = ${cell.toFixed(5)};
-          // a thread pair is never drawn smaller than about seven pixels: past that the next size up takes over
-          float lv = clamp(log2(max(px * 5.5 / cell, 1.0)), 0.0, 1.0);
-          float show = 1.0 - smoothstep(0.7, 2.0, log2(max(px * 5.5 / cell, 1.0)));
+          // single threads need four pixels or they shimmer: past that the next size of weave takes over, then plain cloth
+          float need = log2(max(px * 11.0 / cell, 1.0));
+          float lv = min(need, 1.4), show = 1.0 - smoothstep(1.3, 2.4, need);
           vec2 dH = vec2(0.0); float hh = 0.0;
           if (show > 0.01) {
             float a = floor(lv), k = smoothstep(0.25, 0.75, lv - a);
@@ -74,7 +74,7 @@ export function weaveMaterial(color: string, opts: { cell?: number; crease?: num
               float w = i == 0 ? 1.0 - k : k;
               if (w < 0.01) continue;
               vec3 h = weaveH(vCloth / (cell * exp2(a + float(i))));
-              dH += w * 0.15 * vec2(dot(h.xy, dx), dot(h.xy, dy));
+              dH += w * 0.12 * vec2(dot(h.xy, dx), dot(h.xy, dy));
               hh += w * h.z;
             }
           }
