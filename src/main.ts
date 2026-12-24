@@ -527,6 +527,13 @@ document.getElementById('btn-center')!.onclick = recenter;
 document.getElementById('btn-zin')!.onclick = () => zoom(-1);
 document.getElementById('btn-zout')!.onclick = () => zoom(1);
 
+/** start with the knot already framed, instead of drifting into place */
+function openFramed() {
+  if (view !== 'orbit') camera.fov = view === 'pov' ? povFov() : 34;
+  updateCamera(0);
+  resew();
+}
+
 let clock = 0;
 function updateCamera(dt: number) {
   if (view === 'pov') {
@@ -899,9 +906,7 @@ if (params.get('ui') === '0') {
   document.documentElement.style.setProperty('--band', '0px');
 }
 resize();
-if (view !== 'orbit') camera.fov = view === 'pov' ? povFov() : 34; // open already framed, instead of drifting into place
-applyViewOffset();
-resew();
+openFramed();
 if (params.get('cam')) {
   const [x, y, z] = params.get('cam')!.split(',').map(Number);
   setView('orbit');
