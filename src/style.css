@@ -275,6 +275,10 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   .controls { gap: 11px; }
   :root { --btn: 50px; }
 }
+/* no room to open downward: settings open beside their button, clear of the label */
+@media (min-width: 961px) and (max-height: 960px) {
+  #settings-panel { top: -8px; right: calc(var(--btn) + 14px); max-height: calc(100vh - 40px); }
+}
 @media (min-width: 961px) and (max-height: 780px) {
   :root { --band: 76px; }
   #timeline { --knob: 42px; }
@@ -284,8 +288,7 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   #step-tip { font-size: 18px; margin-top: 8px; }
   .controls { margin-top: 12px; }
   .controls .primary { height: 54px; }
-  /* no room to open downward: settings open beside their button, clear of the label */
-  #settings-panel { top: -8px; right: calc(var(--btn) + 14px); max-height: calc(100vh - 40px); padding: 14px 22px 12px; }
+  #settings-panel { padding: 14px 22px 12px; }
   #settings-panel .panel-title { margin-bottom: 4px; font-size: 19px; }
   #settings-panel > div:first-child > .panel-title { display: none; } /* the three views name themselves */
   #settings-panel .panel-title:first-child:not(:only-child) { float: left; line-height: 46px; margin-right: 14px; }

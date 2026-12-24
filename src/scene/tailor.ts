@@ -151,7 +151,7 @@ export function buildTailoredBody() {
   // The waist sits where a tie of the right length ends: every knot's wide tip comes to rest at y = -0.575.
   add(clothGrid(torso(-0.004, -0.6), 96, 90), cotton);
   const plain = (g: THREE.BufferGeometry) => { g.deleteAttribute('cloth'); return g; };
-  add(plain(clothGrid(torso(-0.575, -0.88), 48, 10)), wool);
+  add(plain(clothGrid(torso(-0.592, -0.88), 48, 10)), wool);
   add(plain(clothGrid(torso(-0.576, -0.616, 0.006), 64, 2)), leather);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.042, 0.008), brass);
   buckle.position.set(0, -0.596, bodyFront(0, -0.596) + 0.008);
