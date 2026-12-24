@@ -11,7 +11,18 @@ import { FABRICS, fabricMaterial, tieUniforms } from './tie/fabric';
 import { buildBody, makeShirtMaterial, skinMaterial } from './scene/body';
 import { buildHead } from './scene/head';
 import { LEFT } from './scene/bodyShape';
-import { initLook } from './looks';
+import { initLook, LOOK_IDS } from './looks';
+import { installToneCurve } from './scene/cloth';
+import { buildTailoredBody } from './scene/tailor';
+import { dressSewn, smallScreen } from './scene/sewn';
+import { Thread, stitchedRing } from './scene/thread';
+
+// deep links: #knot=windsor&step=3&view=mirror
+const params = new URLSearchParams(location.hash.slice(1));
+/** "Sewn In" is how the app looks; #look=atelier|woodblock|blueprint|riso|noir still dress it the old ways */
+const sewn = !(LOOK_IDS as readonly string[]).includes(params.get('look') ?? '');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+installToneCurve();
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -55,14 +66,15 @@ scene.add(fill);
 const world = new THREE.Group();
 scene.add(world);
 const shirt = makeShirtMaterial();
-const bodyGroup = buildBody(shirt);
+const bodyGroup = sewn ? buildTailoredBody() : buildBody(shirt);
 const neck = bodyGroup.getObjectByName('neck')!;
 world.add(bodyGroup);
 const head = buildHead(skinMaterial);
 world.add(head);
 
-// floor
-{
+if (sewn) dressSewn({ renderer, scene, world, skin: skinMaterial, hemi, key, fill });
+else {
+  // the plain floor the older looks were made for
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
@@ -87,27 +99,13 @@ world.add(head);
 const tieGroup = new THREE.Group();
 world.add(tieGroup);
 
-// ---------- guide (shows where the wide end goes next) ----------
-const guideUniforms = { time: { value: 0 }, color: { value: new THREE.Color('#ffd34d') }, opacity: { value: 1 } };
-const guideVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-const guideFrag = `uniform float time; uniform vec3 color; uniform float opacity; varying vec2 vUv;
-  void main(){
-    float f = fract(vUv.x * 9.0 - time * 1.2);
-    float a = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.45, 0.6, f));
-    float fade = smoothstep(0.0, 0.08, vUv.x);
-    gl_FragColor = vec4(color, opacity * (0.3 + 0.7 * a) * fade);
-  }`;
-const guideMatFront = new THREE.ShaderMaterial({ uniforms: guideUniforms, vertexShader: guideVert, fragmentShader: guideFrag, transparent: true, depthWrite: false });
-const guideMatXray = new THREE.ShaderMaterial({
-  uniforms: { ...guideUniforms, opacity: { value: 0.28 } },
-  vertexShader: guideVert, fragmentShader: guideFrag, transparent: true, depthWrite: false, depthTest: false,
-});
-const guide = new THREE.Group();
-guide.renderOrder = 10;
+// ---------- guide: the thread that shows where the wide end goes next ----------
+const thread = new Thread();
+const guide = thread.group;
 tieGroup.add(guide);
-const arrowMat = new THREE.MeshBasicMaterial({ color: '#ffd34d', transparent: true, depthTest: false, opacity: 0.9 });
-const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.016, 12), arrowMat);
-arrow.renderOrder = 11;
+/** seconds the thread takes to be sewn along the path, just ahead of the tie */
+const SEW = 0.95;
+let sewClock = Infinity;
 
 // ---------- state ----------
 let def: KnotDef = KNOTS[0];
@@ -116,7 +114,7 @@ let sim!: TieSim;
 let choreo!: Choreo;
 let ribbon: Ribbon | null = null;
 let fabric = FABRICS[0];
-let tieMat = fabricMaterial(fabric, renderer.capabilities.getMaxAnisotropy());
+let tieMat = fabricMaterial(fabric, renderer.capabilities.getMaxAnisotropy(), sewn);
 let step = 0;
 /** one demonstrated move into step `to`; `wait` is a short lead-in so the learner reads the card and sees the path first */
 type Anim = { from: number; to: number; t: number; wait: number; dur: number; move: Move };
@@ -225,6 +223,7 @@ function startMove(to: number) {
   paused = false;
   holdTimer = 0;
   rebuildGuide(to);
+  sewClock = calm.matches ? Infinity : 0;
   renderUI(to);
 }
 
@@ -257,41 +256,28 @@ function finishAnim() {
 
 const shownStep = () => (anim ? anim.to : step);
 
-/** dashed path for the route the active end travels in step i (only for 'follow the path' moves) */
+/** the thread for the route the active end travels in step i (only for 'follow the path' moves) */
 function rebuildGuide(i: number) {
-  for (const c of [...guide.children]) {
-    guide.remove(c);
-    if (c instanceof THREE.Mesh && c !== arrow) c.geometry.dispose();
-  }
+  sewClock = Infinity;
   const mk = program.steps[i].move;
   if (i < 1 || (mk !== 'lay' && mk !== 'thread')) {
     guide.visible = false;
     return;
   }
   const path = choreo.paths[i];
+  const st = program.steps[i].state;
   const s0 = path.ctrlArc[program.steps[i - 1].state.cps.length - 1];
-  const s1 = choreo.routeLen[i];
-  const pts: THREE.Vector3[] = [];
-  const tmp = new THREE.Vector3();
-  const n = Math.max(8, Math.ceil((s1 - s0) / 0.004));
-  for (let i = 0; i <= n; i++) {
-    const p = new THREE.Vector3();
-    path.sample(s0 + ((s1 - s0) * i) / n, p, tmp);
-    pts.push(p);
-  }
-  // lift the guide slightly off the fabric toward the viewer side
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const tube = new THREE.TubeGeometry(curve, n * 2, 0.0017, 8, false);
-  const m1 = new THREE.Mesh(tube, guideMatFront);
-  const m2 = new THREE.Mesh(tube, guideMatXray);
-  m1.renderOrder = 10;
-  m2.renderOrder = 9;
-  guide.add(m2, m1, arrow);
-  const end = pts[pts.length - 1];
-  const dir = new THREE.Vector3().subVectors(end, pts[pts.length - 3]).normalize();
-  arrow.position.copy(end).addScaledVector(dir, 0.004);
-  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  // an end that comes out over the top falls on toward you: the thread shows that too
+  const out = mk === 'thread' && st.tailKind === 'front' && st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0;
+  thread.sew(path, s0, choreo.routeLen[i] + out, (s) => program.width(s + st.headLen));
   guide.visible = showGuide;
+}
+function updateGuide(dt: number) {
+  if (!guide.visible) return;
+  if (!(anim && paused)) sewClock += dt * speed;
+  thread.sewn = Math.min(1, sewClock / SEW);
+  // while the tie moves, the stitches it is passing catch the light
+  thread.hand = anim && anim.wait <= 0 && !calm.matches ? Math.min(1, anim.t) : -1;
 }
 
 function updateTie(dt: number) {
@@ -350,24 +336,7 @@ function updateTie(dt: number) {
 }
 
 // ---------- grab markers: where your hands should be holding ----------
-function markerTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.strokeStyle = '#fff';
-  g.lineWidth = 7;
-  g.beginPath();
-  g.arc(32, 32, 24, 0, Math.PI * 2);
-  g.stroke();
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.arc(32, 32, 8, 0, Math.PI * 2);
-  g.fill();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const markerTex = markerTexture();
+const markerTex = stitchedRing();
 const grabMarkers = [0, 1].map(() => {
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, depthTest: false, transparent: true, opacity: 0 }));
   m.renderOrder = 20;
@@ -375,19 +344,23 @@ const grabMarkers = [0, 1].map(() => {
   tieGroup.add(m);
   return m;
 });
-const GRAB = new THREE.Color('#ffd34d');
-const HOLD = new THREE.Color('#ffffff');
+const GRAB = new THREE.Color('#ffc02a');
+const HOLD = new THREE.Color('#fff6e2');
+/** metres per css pixel at a point, in the main view: the rings never get too small to spot */
+const perPixel = (p: THREE.Vector3) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(tieGroup.localToWorld(tmpV.copy(p)))) / window.innerHeight;
+const tmpV = new THREE.Vector3();
 function placeMarker(m: THREE.Sprite, at: THREE.Vector3 | null, active: boolean, dt: number) {
   const mat = m.material;
-  const want = at ? (active ? 0.95 : 0.7) : 0;
+  const want = at ? (active ? 1 : 0.9) : 0;
   mat.opacity += (want - mat.opacity) * Math.min(1, dt * 8);
   m.visible = mat.opacity > 0.02;
   if (!at) return;
   if (mat.opacity < 0.05) m.position.copy(at);
   else m.position.lerp(at, Math.min(1, dt * 14));
   mat.color.copy(active ? GRAB : HOLD);
-  const pulse = active ? 1 + 0.12 * Math.sin(clock * 6) : 1;
-  m.scale.setScalar((active ? 0.015 : 0.012) * pulse);
+  if (active && !calm.matches) mat.rotation = clock * -0.7;
+  const px = perPixel(m.position);
+  m.scale.setScalar(active ? Math.max(0.0095, 38 * px) : Math.max(0.0075, 30 * px));
 }
 
 // ---------- cameras ----------
@@ -534,7 +507,7 @@ document.getElementById('btn-zout')!.onclick = () => zoom(1);
 let clock = 0;
 function updateCamera(dt: number) {
   if (view === 'pov') {
-    const breathe = Math.sin(clock * 1.25) * 0.0025;
+    const breathe = calm.matches ? 0 : Math.sin(clock * 1.25) * 0.0025;
     camera.position.set(eye.x, eye.y + breathe, eye.z + breathe * 0.4);
     const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     camera.up.set(0, 0.5, 1).normalize();
@@ -716,7 +689,7 @@ for (const f of FABRICS) {
   b.onclick = () => {
     fabric = f;
     tieMat.dispose();
-    tieMat = fabricMaterial(f, renderer.capabilities.getMaxAnisotropy());
+    tieMat = fabricMaterial(f, renderer.capabilities.getMaxAnisotropy(), sewn);
     if (ribbon) ribbon.mesh.material = tieMat;
     queueThumbs();
     renderKnotList();
@@ -788,9 +761,6 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// deep links: #knot=windsor&step=3&view=mirror
-const params = new URLSearchParams(location.hash.slice(1));
-
 // ---------- the second view ----------
 // Beside the instructions sits the view you are *not* in: the mirror while you tie from your own
 // eyes, your own eyes while you watch the mirror. It is the same scene drawn a second time (plainly,
@@ -798,6 +768,24 @@ const params = new URLSearchParams(location.hash.slice(1));
 const pipEl = $<HTMLButtonElement>('pip');
 const pipCam = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
 const pipBack = new THREE.Color('#2a2521');
+const small = smallScreen();
+let pipFrame = 0, pipOf = '';
+const pipRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const pipQuadCam = new THREE.Camera();
+const pipScene = new THREE.Scene();
+pipScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { map: { value: pipRT.texture } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D map; varying vec2 vUv;
+    void main() {
+      vec2 q = vUv * 2.0 - 1.0;
+      if (dot(q, q) > 1.0) discard;
+      gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  depthTest: false, depthWrite: false,
+})));
 const pipShows = () => (view === 'mirror' ? 'pov' : 'mirror');
 let showPip = params.has('pip') ? params.get('pip') === '1' : params.get('ui') !== '0';
 $<HTMLInputElement>('opt-pip').checked = showPip;
@@ -844,19 +832,32 @@ function renderPip() {
     pipCam.lookAt(k.x, k.y - 0.03, k.z);
   }
   pipCam.updateProjectionMatrix();
-  const size = renderer.getSize(new THREE.Vector2());
-  renderer.setViewport(r.left + b, size.y - r.bottom + b, w, h);
-  renderer.setScissor(r.left + b, size.y - r.bottom + b, w, h);
-  renderer.setScissorTest(true);
-  const bg = scene.background;
-  scene.background ??= pipBack; // the illustrated looks draw their own backdrop; the inset needs one
-  renderer.render(scene, pipCam);
-  scene.background = bg;
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, size.x, size.y);
+  // drawn into its own picture, then laid into the canvas as an oval, so the mirror can be round.
+  // Small screens refresh it every other frame.
+  const dpr = renderer.getPixelRatio();
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  const stale = pipRT.width !== W || pipRT.height !== H || pipOf !== view;
+  if (stale || !small || pipFrame++ % 2 === 0) {
+    if (stale) pipRT.setSize(W, H);
+    pipOf = view;
+    const bg = scene.background;
+    scene.background ??= pipBack; // the illustrated looks draw their own backdrop; the inset needs one
+    thread.viewHeight = h;
+    renderer.setRenderTarget(pipRT);
+    renderer.render(scene, pipCam);
+    renderer.setRenderTarget(null);
+    scene.background = bg;
+  }
   world.scale.x = sx;
   world.updateMatrixWorld(true);
   for (const [o, v] of shown) o.visible = v;
+
+  const size = renderer.getSize(new THREE.Vector2());
+  renderer.setViewport(r.left + b, size.y - r.bottom + b, w, h);
+  renderer.autoClear = false;
+  renderer.render(pipScene, pipQuadCam);
+  renderer.autoClear = true;
+  renderer.setViewport(0, 0, size.x, size.y);
 }
 const startKnot = KNOTS.find((k) => k.id === params.get('knot')) ?? KNOTS[0];
 setView((params.get('view') as typeof view) ?? 'pov');
@@ -898,8 +899,9 @@ function tick(dt: number) {
     applyViewOffset();
   }
   updateTie(dt);
-  guideUniforms.time.value = clock;
+  updateGuide(dt);
   updateCamera(dt);
+  thread.viewHeight = window.innerHeight;
   if (look?.render) look.render(camera);
   else renderer.render(scene, camera);
   renderPip();

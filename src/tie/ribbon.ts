@@ -12,6 +12,8 @@ export class Ribbon {
   private uvAttr: THREE.BufferAttribute;
   private colAttr: THREE.BufferAttribute;
   private faceAttr: THREE.BufferAttribute;
+  /** half the ribbon's width at each sample, so the shader knows how far it is from the edge */
+  private rimAttr: THREE.BufferAttribute;
   /** per-sample contact shade, smoothed over time so it never flickers */
   private shade: Float32Array;
 
@@ -30,6 +32,9 @@ export class Ribbon {
     this.faceAttr = new THREE.BufferAttribute(new Float32Array(M * A).fill(1), 1);
     this.faceAttr.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('face', this.faceAttr);
+    this.rimAttr = new THREE.BufferAttribute(new Float32Array(M * A), 1);
+    this.rimAttr.setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute('rim', this.rimAttr);
     this.shade = new Float32Array(M).fill(1);
     const idx: number[] = [];
     for (let i = 0; i < M - 1; i++) {
@@ -50,6 +55,7 @@ export class Ribbon {
     const M = sim.M, A = ACROSS.length;
     const P = this.posAttr.array as Float32Array;
     const U = this.uvAttr.array as Float32Array;
+    const R = this.rimAttr.array as Float32Array;
     const t = new THREE.Vector3();
     const n = new THREE.Vector3();
     const out = new THREE.Vector3();
@@ -73,11 +79,13 @@ export class Ribbon {
         const u = (i * A + j) * 2;
         U[u] = (half * a) / TEX_SCALE;
         U[u + 1] = s / TEX_SCALE;
+        R[i * A + j] = half;
       }
     }
     const F = this.faceAttr.array as Float32Array;
     for (let i = 0; i < M; i++) for (let j = 0; j < A; j++) F[i * A + j] = sim.face[i];
     this.faceAttr.needsUpdate = true;
+    this.rimAttr.needsUpdate = true;
     this.updateShade();
     this.posAttr.needsUpdate = true;
     this.uvAttr.needsUpdate = true;

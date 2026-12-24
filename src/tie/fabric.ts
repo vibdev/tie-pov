@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { CLOTH_GLSL } from '../scene/cloth';
 
 export interface Fabric {
   id: string;
   name: string;
   swatch: string;
-  draw: (g: CanvasRenderingContext2D, S: number) => void;
+  /** `weave` draws the plain looks' printed twill; the sewn look has real ribs instead (see below) */
+  draw: (g: CanvasRenderingContext2D, S: number, weave: typeof twill) => void;
   sheen: string;
   /** colour of the wide end's half of the tie (multiplies the texture) */
   wide?: string;
@@ -12,7 +14,7 @@ export interface Fabric {
   narrow?: string;
 }
 
-function weave(g: CanvasRenderingContext2D, S: number, alpha = 0.07) {
+function twill(g: CanvasRenderingContext2D, S: number, alpha = 0.07) {
   // fine twill texture
   g.globalAlpha = alpha;
   for (let i = -S; i < S * 2; i += 3) {
@@ -44,6 +46,9 @@ function diagStripes(g: CanvasRenderingContext2D, S: number, stripes: [string, n
   }
 }
 
+/** fabrics in one colour: the narrow half is the same cloth, two shades deeper */
+const NARROW = '#8b8fa6';
+
 /**
  * Every fabric is a teaching aid, not a wardrobe: each one makes something about the knot visible.
  * All of them have a pale lining with a seam down the middle, so you can always tell when the
@@ -53,11 +58,11 @@ export const FABRICS: Fabric[] = [
   {
     id: 'two-tone',
     name: 'Two-tone: wide end red, narrow end blue',
-    swatch: 'linear-gradient(90deg,#2f5f96 0 38%,#c9423c 38%)',
+    swatch: 'linear-gradient(90deg,#2f5597 0 38%,#d8412c 38%)',
     sheen: '#ffd9cf',
-    wide: '#cf4a41',
-    narrow: '#3a6aa6',
-    draw: (g, S) => {
+    wide: '#ea3f29',
+    narrow: '#2c5cb8',
+    draw: (g, S, weave) => {
       g.fillStyle = '#f4f4f4';
       g.fillRect(0, 0, S, S);
       weave(g, S, 0.09);
@@ -68,7 +73,8 @@ export const FABRICS: Fabric[] = [
     name: 'Stripes: show which way the fabric runs and twists',
     swatch: 'linear-gradient(135deg,#27407c 0 40%,#c9423c 40% 55%,#27407c 55% 75%,#e3c56a 75% 80%,#27407c 80%)',
     sheen: '#8090c0',
-    draw: (g, S) => {
+    narrow: NARROW,
+    draw: (g, S, weave) => {
       g.fillStyle = '#27407c';
       g.fillRect(0, 0, S, S);
       diagStripes(g, S, [
@@ -81,13 +87,14 @@ export const FABRICS: Fabric[] = [
   {
     id: 'arrows',
     name: 'Arrows: point toward the wide tip',
-    swatch: 'linear-gradient(135deg,#e2b23c 0 42%,#8a5a12 42% 58%,#e2b23c 58%)',
-    sheen: '#fff0c0',
-    draw: (g, S) => {
-      g.fillStyle = '#e2b23c';
+    swatch: 'linear-gradient(135deg,#2f6b52 0 42%,#f3e3bd 42% 58%,#2f6b52 58%)',
+    sheen: '#cfe8d8',
+    narrow: NARROW,
+    draw: (g, S, weave) => {
+      g.fillStyle = '#2f6b52';
       g.fillRect(0, 0, S, S);
       weave(g, S, 0.05);
-      g.strokeStyle = '#8a5a12';
+      g.strokeStyle = '#f3e3bd';
       g.lineWidth = S * 0.045;
       g.lineJoin = 'miter';
       // canvas-up is toward the wide tip
@@ -105,7 +112,8 @@ export const FABRICS: Fabric[] = [
     name: 'Plain: folds and layers read most clearly',
     swatch: '#86aede',
     sheen: '#ffffff',
-    draw: (g, S) => {
+    narrow: NARROW,
+    draw: (g, S, weave) => {
       g.fillStyle = '#86aede';
       g.fillRect(0, 0, S, S);
       weave(g, S, 0.06);
@@ -115,19 +123,20 @@ export const FABRICS: Fabric[] = [
 
 const cache = new Map<string, THREE.CanvasTexture>();
 
-export function fabricTexture(f: Fabric, anisotropy: number) {
-  let t = cache.get(f.id);
+export function fabricTexture(f: Fabric, anisotropy: number, printed: boolean) {
+  const id = f.id + printed;
+  let t = cache.get(id);
   if (t) return t;
   const S = 256;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d')!;
-  f.draw(g, S);
+  f.draw(g, S, printed ? twill : () => {});
   t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = anisotropy;
-  cache.set(f.id, t);
+  cache.set(id, t);
   return t;
 }
 
@@ -136,12 +145,13 @@ export const TEX_SCALE = 0.06;
 /** shared by every fabric material: where along the tie (m from the narrow tip) the back of the neck is */
 export const tieUniforms = { uSplit: { value: 0.7 } };
 
-export function fabricMaterial(f: Fabric, anisotropy: number) {
+/** @param ribbed woven ribs you can follow by eye, and a lining framed in the tie's own colour */
+export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
   const m = new THREE.MeshPhysicalMaterial({
-    map: fabricTexture(f, anisotropy),
-    roughness: 0.6,
+    map: fabricTexture(f, anisotropy, !ribbed),
+    roughness: ribbed ? 0.46 : 0.6,
     metalness: 0,
-    sheen: 0.6,
+    sheen: ribbed ? 0.4 : 0.6,
     sheenRoughness: 0.4,
     sheenColor: new THREE.Color(f.sheen),
     side: THREE.DoubleSide,
@@ -151,15 +161,16 @@ export function fabricMaterial(f: Fabric, anisotropy: number) {
     ...tieUniforms,
     uWide: { value: new THREE.Color(f.wide ?? '#ffffff') },
     uNarrow: { value: new THREE.Color(f.narrow ?? f.wide ?? '#ffffff') },
-    uBack: { value: new THREE.Color('#efe6d3') },
+    uBack: { value: new THREE.Color(ribbed ? '#f0d9a8' : '#efe6d3') },
   };
+  if (ribbed) m.defines = { ...m.defines, RIBBED: '' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float face; varying float vFace;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = face;');
+      .replace('#include <common>', '#include <common>\nattribute float face; attribute float rim; varying float vFace; varying float vRim;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = face; vRim = rim;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSplit; uniform vec3 uWide; uniform vec3 uNarrow; uniform vec3 uBack; varying float vFace;')
+      .replace('#include <common>', `#include <common>\nuniform float uSplit; uniform vec3 uWide; uniform vec3 uNarrow; uniform vec3 uBack; varying float vFace; varying float vRim;\n${CLOTH_GLSL}\nbool gLining = false;`)
       // the two ends in their own colours, and the lining (with its seam) on the back face
       .replace(
         '#include <map_fragment>',
@@ -168,11 +179,45 @@ export function fabricMaterial(f: Fabric, anisotropy: number) {
           vec2 m = vMapUv * ${TEX_SCALE.toFixed(3)};
           diffuseColor.rgb *= mix(uNarrow, uWide, smoothstep(uSplit - 0.03, uSplit + 0.03, m.y));
           if (abs(vFace) > 0.5 && gl_FrontFacing == (vFace > 0.0)) {
-            float seam = smoothstep(0.0007, 0.0015, abs(m.x));
-            float stitch = step(0.5, fract(m.y / 0.006));
-            diffuseColor.rgb = uBack * mix(0.62 + 0.2 * stitch, 1.0, seam);
+            #ifdef RIBBED
+              // the lining: pale satin, framed by the tie's own cloth turned over the edge, a red seam up the middle
+              float px = fwidth(m.x) + 1e-6;
+              float turn = min(0.0032, vRim * 0.26);
+              float in0 = smoothstep(-px, px, vRim - turn - abs(m.x));
+              float seam = 1.0 - smoothstep(0.0005, 0.0005 + 1.5 * px, abs(m.x));
+              float w = fwidth(m.y / 0.0062);
+              float dash = mix(smoothstep(0.3, 0.42, abs(fract(m.y / 0.0062) - 0.5) + 0.12), 0.6, smoothstep(0.3, 0.8, w));
+              vec3 back = mix(uBack, vec3(0.5, 0.08, 0.04), 0.8 * seam * dash);
+              back *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.0012 + px, vRim - turn - abs(m.x)));
+              diffuseColor.rgb = mix(diffuseColor.rgb, back, in0);
+              gLining = in0 > 0.5;
+            #else
+              float seam = smoothstep(0.0007, 0.0015, abs(m.x));
+              float stitch = step(0.5, fract(m.y / 0.006));
+              diffuseColor.rgb = uBack * mix(0.62 + 0.2 * stitch, 1.0, seam);
+            #endif
           }
         }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        #ifdef RIBBED
+        {
+          // Silk ribs, on the slant. They bend with the fabric, so they show which way it runs. Computed,
+          // not painted: they fade before they get too fine for the screen, and never shimmer.
+          const float PITCH = 0.0021;
+          vec2 m = vMapUv * ${TEX_SCALE.toFixed(3)};
+          float ph = 6.28318 * dot(m, vec2(0.42, 0.9)) / PITCH;
+          vec2 d = 6.28318 / PITCH * vec2(dot(dFdx(m), vec2(0.42, 0.9)), dot(dFdy(m), vec2(0.42, 0.9)));
+          float show = 1.0 - smoothstep(0.13, 0.3, length(d) / 6.28318);
+          if (gLining) show = 0.0;
+          float w = 0.5 + 0.5 * cos(ph);
+          normal = clothTilt(-vViewPosition, normal, -sin(ph) * d * PITCH * 0.062 * show, faceDirection);
+          diffuseColor.rgb *= gLining ? 1.0 : mix(0.88, 0.74 + 0.3 * sqrt(w), show);
+          diffuseColor.rgb *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.0009, vRim - abs(m.x))); // the edge has thickness
+        }
+        #endif`,
       )
       // Apply the ribbon's contact shade to *all* light (diffuse, sheen, reflections), not just the
       // diffuse colour; otherwise the sheen washes out the layering cue.
