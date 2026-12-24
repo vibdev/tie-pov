@@ -73,17 +73,18 @@ body.view-mirror #mirror-frame { opacity: 1; }
   font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 38px; line-height: 1.08; font-optical-sizing: none; font-variation-settings: 'opsz' 6; letter-spacing: -0.01em;
   margin: 5px 0 0; text-wrap: balance;
 }
-#step-text { margin: 11px 0 0; font-size: 20px; line-height: 1.42; text-wrap: pretty; }
+#step-text { margin: 11px 0 0; font-size: 23px; line-height: 1.36; text-wrap: pretty; }
 #step-text b { font-weight: 600; text-decoration: underline dashed #d9960f 3px; text-underline-offset: 5px; text-decoration-skip-ink: none; }
-#step-tip { margin: 10px 0 0; font-size: 17px; line-height: 1.38; color: var(--ink-2); text-wrap: pretty; }
+#step-tip { margin: 11px 0 0; font-size: 19px; line-height: 1.34; color: var(--ink-2); text-wrap: pretty; }
 #step-tip:empty { display: none; }
+#step-tip b { font-weight: 600; color: var(--red); }
 
 .seq-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 #knot-seq { display: flex; flex-wrap: wrap; gap: 4px; }
 #knot-seq span { min-width: 32px; text-align: center; font-size: 17px; font-weight: 600; line-height: 1; padding: 6px 6px 7px; color: var(--ink-2); border: 1.5px dashed #c9b183; }
 #knot-seq span.done { color: var(--ink); background: #e8d5a9; border-style: solid; border-color: #c9b183; }
 #knot-seq span.cur { background: var(--red); border: 1.5px solid var(--red); color: #fff8ec; }
-#legend { font-size: 16px; line-height: 1.42; margin-top: 10px; padding: 9px 12px 10px; background: rgba(214, 184, 120, 0.28); }
+#legend { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 16px; line-height: 1.42; margin-top: 8px; padding: 6px 12px 7px; background: rgba(214, 184, 120, 0.28); }
 #legend b { font-weight: 700; }
 #legend[hidden] { display: none; }
 button.ghost { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--pearl); box-shadow: 0 0 0 1px #b19a72, 0 2px 3px rgba(60, 35, 10, 0.35); font-size: 17px; font-weight: 600; cursor: pointer; }
@@ -267,7 +268,8 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 @media (min-width: 961px) and (max-width: 1240px) {
   #stepcard { padding: 28px 30px; }
   #step-title { font-size: 32px; }
-  #step-text { font-size: 19px; }
+  #step-text { font-size: 21px; }
+  #step-tip { font-size: 18px; }
   #pip { left: 28px; width: 156px; height: 194px; }
   #knot-btn, aside#knots { left: 28px; }
   .controls { gap: 11px; }
@@ -276,7 +278,25 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 @media (min-width: 961px) and (max-height: 780px) {
   :root { --band: 76px; }
   #timeline { --knob: 42px; }
-  #stepcard { bottom: calc(var(--band) + 24px); padding: 26px 32px; }
+  #stepcard { bottom: calc(var(--band) + 18px); padding: 24px 30px 22px; }
+  #step-title { font-size: 32px; margin-top: 2px; }
+  #step-text { font-size: 21px; margin-top: 8px; }
+  #step-tip { font-size: 18px; margin-top: 8px; }
+  .controls { margin-top: 12px; }
+  .controls .primary { height: 54px; }
+  /* no room to open downward: settings open beside their button, clear of the label */
+  #settings-panel { top: -8px; right: calc(var(--btn) + 14px); max-height: calc(100vh - 40px); padding: 14px 22px 12px; }
+  #settings-panel .panel-title { margin-bottom: 4px; font-size: 19px; }
+  #settings-panel > div:first-child > .panel-title { display: none; } /* the three views name themselves */
+  #settings-panel .panel-title:first-child:not(:only-child) { float: left; line-height: 46px; margin-right: 14px; }
+  #settings-panel .panel-title.small { margin-top: 8px; }
+  #settings-panel .toggle { padding: 2px 0; }
+  #settings-panel #view-switch { margin-bottom: 8px; }
+  #settings-panel .slider { margin-top: 2px; }
+  #settings-panel #swatches button { height: 46px; padding: 5px; }
+  #settings-panel #keys { gap: 0 16px; font-size: 15px; line-height: 1.28; }
+  #settings-panel .slider { font-size: 17px; }
+  #settings-panel .slider input { height: 28px; }
   #pip { width: 156px; height: 194px; }
 }
 
@@ -293,8 +313,11 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   #stepcard { position: static; width: 100%; max-width: 640px; max-height: calc(100dvh - var(--band) - var(--safe) - 254px); min-height: 0; padding: 21px 22px 20px; outline-offset: -8px; }
   #step-num { font-size: 16px; }
   #step-title { font-size: 29px; margin-top: 3px; }
-  #step-text { font-size: 18px; line-height: 1.38; margin-top: 7px; }
-  #step-tip { font-size: 16px; line-height: 1.32; margin-top: 7px; }
+  #step-text { font-size: 20px; line-height: 1.32; margin-top: 7px; }
+  #step-tip { font-size: 17px; line-height: 1.3; margin-top: 7px; }
+  #knot-seq { gap: 3px; }
+  #knot-seq span { min-width: 0; font-size: 16px; padding: 5px 4px 6px; }
+  .seq-row { gap: 6px; margin-top: 8px; }
   .controls { gap: 9px; margin-top: 10px; }
   .controls .primary { height: 52px; font-size: 20px; padding-right: 18px; }
   #timeline { --knob: 38px; padding-inline: 8px; }
@@ -339,7 +362,7 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   #dock { display: contents; }
   #stepcard { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(var(--band) + var(--safe) + 8px); width: var(--cardw); max-width: none; max-height: calc(100dvh - var(--band) - var(--safe) - 18px); padding: 17px 20px 16px; outline-offset: -7px; }
   #step-title { font-size: 26px; margin-top: 1px; }
-  #step-text { font-size: 17px; line-height: 1.34; margin-top: 5px; }
+  #step-text { font-size: 19px; line-height: 1.3; margin-top: 5px; }
   #step-tip { font-size: 16px; line-height: 1.28; margin-top: 5px; }
   .controls { gap: 8px; margin-top: 7px; }
   .controls .primary { height: 46px; font-size: 19px; }

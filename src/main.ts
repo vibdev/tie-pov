@@ -7,7 +7,7 @@ import type { KnotDef, Program, HandTarget } from './knots/types';
 import { Choreo, type Move } from './tie/motion';
 import { TieSim } from './tie/sim';
 import { Ribbon } from './tie/ribbon';
-import { FABRICS, fabricMaterial, tieUniforms } from './tie/fabric';
+import { FABRICS, fabricMaterial, tieShadowMaterial, tieUniforms } from './tie/fabric';
 import { buildBody, makeShirtMaterial, skinMaterial } from './scene/body';
 import { buildHead } from './scene/head';
 import { LEFT } from './scene/bodyShape';
@@ -111,6 +111,10 @@ world.add(tieGroup);
 const thread = new Thread();
 const guide = thread.group;
 tieGroup.add(guide);
+/** the same path in the second view, sewn to be read from there and at that size */
+const insetThread = new Thread(true);
+insetThread.group.visible = false; // only while the second view is drawn
+tieGroup.add(insetThread.group);
 /** seconds the thread takes to be sewn along the path, just ahead of the tie */
 const SEW = 0.95;
 let sewClock = Infinity;
@@ -162,7 +166,8 @@ function queueThumbs() { thumbQueue = KNOTS.filter((k) => !thumbs.has(thumbKey(k
 function renderThumb(k: KnotDef) {
   const prog = k.build(lefty);
   const sm = new TieSim(prog);
-  const split = tieUniforms.uSplit.value;
+  const split = tieUniforms.uSplit.value, sheer = tieUniforms.uSheer.value.z, tuck = tieUniforms.uTuck.value;
+  tieUniforms.uSheer.value.z = tieUniforms.uTuck.value = 0;
   tieUniforms.uSplit.value = prog.splitS ?? prog.total / 2;
   new Choreo(prog, sm).settle(prog.steps.length - 1, 200);
   const rb = new Ribbon(sm, prog.width, tieMat);
@@ -193,6 +198,8 @@ function renderThumb(k: KnotDef) {
   thumbCtx.drawImage(renderer.domElement, (W - sq) / 2, (H - sq) / 2, sq, sq, 0, 0, THUMB, THUMB);
 
   tieUniforms.uSplit.value = split;
+  tieUniforms.uSheer.value.z = sheer;
+  tieUniforms.uTuck.value = tuck;
   tieGroup.remove(rb.mesh);
   rb.dispose();
   world.scale.x = sx;
@@ -214,6 +221,7 @@ function loadKnot(d: KnotDef, keepStep = false) {
   choreo = new Choreo(program, sim);
   tieUniforms.uSplit.value = program.splitS ?? program.total / 2;
   ribbon = new Ribbon(sim, program.width, tieMat);
+  if (sewn) ribbon.mesh.customDepthMaterial = tieShadowMaterial;
   tieGroup.add(ribbon.mesh);
   step = keepStep ? Math.min(step, program.steps.length - 1) : 0;
   anim = null;
@@ -284,8 +292,17 @@ function rebuildGuide(i: number) {
   const s0 = path.ctrlArc[program.steps[i - 1].state.cps.length - 1];
   // an end that is pulled through falls on down your front: the thread shows that too
   const falls = mk === 'thread' && st.tailKind === 'front';
-  const out = !falls ? 0 : st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0.09;
-  thread.sew(path, s0, choreo.routeLen[i] + out, (s) => program.width(s + st.headLen), perPixel(program.knotCenter), view === 'pov' ? eye : new THREE.Vector3(0, -0.04, 0.7));
+  const out = !falls ? 0 : st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0.045;
+  const width = (s: number) => program.width(s + st.headLen);
+  const at = (v: typeof view) => (v === 'pov' ? eyeAt(leans(i)) : new THREE.Vector3(0, -0.04, 0.7));
+  thread.sew(path, s0, choreo.routeLen[i] + out, width, perPixel(program.knotCenter), at(view));
+  const h = pipEl.clientHeight;
+  if (h) {
+    posePip();
+    const fine = Math.min(1, Math.max(0.55, h / 214));
+    insetThread.fineness = fine;
+    insetThread.sew(path, s0, choreo.routeLen[i] + out, width, ((2 * Math.tan((pipCam.fov * Math.PI) / 360) * pipCam.position.distanceTo(program.knotCenter)) / h) * fine, at(pipShows()));
+  }
   guide.visible = showGuide;
 }
 function updateGuide(dt: number) {
@@ -294,6 +311,29 @@ function updateGuide(dt: number) {
   thread.sewn = Math.min(1, sewClock / SEW);
   // while the tie moves, the stitches it is passing catch the light
   thread.hand = anim && anim.wait <= 0 && !calm.matches ? Math.min(1, anim.t) : -1;
+  insetThread.sewn = thread.sewn;
+  insetThread.hand = thread.hand;
+}
+/** a tuck: the tip goes down behind a band you are looking at from above */
+const isTuck = (i: number) => program.steps[i].move === 'thread' && program.steps[i].state.cps.at(-1)!.p.y < program.knotCenter.y;
+/**
+ * A tie of the right length hides its narrow end behind the wide one. The demonstration tie has some to
+ * spare, so once the knot is done the spare is put away: hanging out below, it would look like a mistake.
+ */
+function tuckSpare() {
+  let n = 0;
+  if (back > 0) while (n < sim.kinStart && sim.pos[n].y < sim.pos[sim.M - 1].y + 0.05) n++;
+  tieUniforms.uTuck.value = sim.s(n) * back;
+}
+/** on a tuck the wide end hangs right over the opening, so while it waits its turn it goes sheer */
+function updateSheer() {
+  const s = tieUniforms.uSheer.value;
+  s.z = 0;
+  if (!anim?.move.waiting || !isTuck(anim.to)) return;
+  const e = Math.min(1, Math.max(0, anim.t));
+  const [from, to] = anim.move.waiting(e);
+  const u = Math.min(1, Math.max(0, (e - 0.1) / 0.22));
+  s.set(from, to, u * u * (3 - 2 * u));
 }
 
 function updateTie(dt: number) {
@@ -320,6 +360,8 @@ function updateTie(dt: number) {
     }
   }
   sim.step(dt);
+  updateSheer();
+  tuckSpare();
   ribbon!.update();
 
   const resolve = (h: HandTarget, which: 'right' | 'left'): THREE.Vector3 | null => {
@@ -344,8 +386,9 @@ function updateTie(dt: number) {
     }
     return h.clone();
   };
-  const rt = resolve(handState.right, 'right');
-  const lt = resolve(handState.left, 'left');
+  const done = stepsBack() === 1; // tied: nothing left to hold
+  const rt = done ? null : resolve(handState.right, 'right');
+  const lt = done ? null : resolve(handState.left, 'left');
   // a small marker shows where each hand should be holding
   placeMarker(grabMarkers[0], rt, handState.right === 'grip', dt);
   placeMarker(grabMarkers[1], lt, handState.left === 'grip', dt);
@@ -378,6 +421,22 @@ function placeMarker(m: THREE.Sprite, at: THREE.Vector3 | null, active: boolean,
 
 // ---------- cameras ----------
 const eye = new THREE.Vector3(0, 0.13, 0.15);
+/**
+ * Tucking and tightening happen on the front of the knot, which you can hardly see from straight above.
+ * So for those you do what you would do anyway: put your head forward and look back at it.
+ */
+const leans = (i: number) => (def.kind === 'tie' && i >= program.steps.length - 2 ? 1 : 0);
+const eyeAt = (l: number) => new THREE.Vector3(eye.x, eye.y - 0.012 * l, eye.z + 0.052 * l);
+/** the extra tilt that keeps the knot where it was in the picture */
+const tiltAt = (l: number) => {
+  const k = program.knotCenter, a = eyeAt(l);
+  return Math.atan2(a.z - k.z, a.y - k.y) - Math.atan2(eye.z - k.z, eye.y - k.y);
+};
+let lean = 0;
+/** in the mirror, a finished tie is seen from a step back: its length is the last thing to check */
+const stepsBack = () => (def.kind === 'tie' && !anim && step === program.steps.length - 1 ? 1 : 0);
+let back = 0;
+const ease = (v: number, to: number, dt: number, rate: number) => (calm.matches || Math.abs(to - v) < 0.002 ? to : v + (to - v) * Math.min(1, dt * rate));
 let yaw = 0;
 let pitch = -1.86;
 /** user zoom, as offsets from a default that fits the whole knot in the free viewport */
@@ -390,7 +449,7 @@ const fitHalfWidth = () => (def.kind === 'bow' ? 0.115 : 0.09);
 /** beside a card the picture is close in, on the knot itself; what runs past it is only shirt */
 const closeUp = () => (sideCard.matches ? (def.kind === 'bow' ? 0.68 : 0.66) : 1);
 function fitPovFov() {
-  const dist = eye.distanceTo(program.knotCenter);
+  const dist = eyeAt(lean).distanceTo(program.knotCenter);
   const tanH = (fitHalfWidth() * closeUp()) / dist;
   // vertical fov whose horizontal extent covers the knot; the free area is what is actually visible
   const v = (2 * Math.atan(tanH / (camera.aspect * freeW)) * 180) / Math.PI;
@@ -401,7 +460,11 @@ function fitMirrorDist() {
   return Math.max(0.62, (fitHalfWidth() + 0.035) / tanH + 0.09);
 }
 const povFov = () => Math.max(24, Math.min(125, fitPovFov() + povZoom));
-const mirrorDist = () => Math.max(0.3, Math.min(1.8, fitMirrorDist() + mirrorZoom));
+/** share of the window's height that is free for the picture */
+let freeH = 1;
+/** far enough to see from collar to belt */
+const fullDist = () => 0.385 / (Math.tan((17 * Math.PI) / 180) * freeH) + 0.11;
+const mirrorDist = () => Math.max(0.3, Math.min(3.4, THREE.MathUtils.lerp(fitMirrorDist(), fullDist(), back) + mirrorZoom));
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, -0.08, 0.09);
 controls.enableDamping = true;
@@ -530,24 +593,29 @@ document.getElementById('btn-zout')!.onclick = () => zoom(1);
 /** start with the knot already framed, instead of drifting into place */
 function openFramed() {
   if (view !== 'orbit') camera.fov = view === 'pov' ? povFov() : 34;
+  lean = leans(shownStep());
+  back = stepsBack();
   updateCamera(0);
   resew();
 }
 
 let clock = 0;
 function updateCamera(dt: number) {
+  lean = ease(lean, leans(shownStep()), dt, 3);
+  back = ease(back, stepsBack(), dt, 2.2);
   if (view === 'pov') {
     const breathe = calm.matches ? 0 : Math.sin(clock * 1.25) * 0.0025;
-    camera.position.set(eye.x, eye.y + breathe, eye.z + breathe * 0.4);
-    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const at = eyeAt(lean), p = pitch - tiltAt(lean);
+    camera.position.set(at.x, at.y + breathe, at.z + breathe * 0.4);
+    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
     camera.up.set(0, 0.5, 1).normalize();
     camera.lookAt(camera.position.clone().add(dir));
     camera.fov += (povFov() - camera.fov) * Math.min(1, dt * 10);
     camera.updateProjectionMatrix();
   } else if (view === 'mirror') {
     camera.up.set(0, 1, 0);
-    camera.position.set(0, -0.04, mirrorDist());
-    camera.lookAt(0, -0.075, 0.08);
+    camera.position.set(0, -0.04 - 0.24 * back, mirrorDist());
+    camera.lookAt(0, -0.075 - 0.2 * back, 0.08);
     camera.fov += (34 - camera.fov) * Math.min(1, dt * 10);
     camera.updateProjectionMatrix();
   } else {
@@ -611,7 +679,7 @@ function renderUI(shown = shownStep()) {
   if ($('step-title').textContent !== s.title) document.querySelector('.words')!.scrollTop = 0;
   $('step-title').textContent = s.title;
   $('step-text').innerHTML = s.text;
-  $('step-tip').textContent = s.tip ?? '';
+  $('step-tip').innerHTML = s.tip ?? '';
   const seqEl = $('knot-seq');
   seqEl.innerHTML = '';
   if (def.sequence) {
@@ -658,7 +726,7 @@ function renderUI(shown = shownStep()) {
   nextBtn.textContent = shown === last ? 'Start over' : 'Next move';
   nextBtn.title = shown === last ? 'Back to the start (R)' : 'Next move (→)';
   ($('btn-replay') as HTMLButtonElement).disabled = shown === 0;
-  const say = `Step ${shown + 1} of ${program.steps.length}: ${s.title}. ${s.text.replace(/<[^>]+>/g, '')}`;
+  const say = `Step ${shown + 1} of ${program.steps.length}: ${s.title}. ${`${s.text} ${s.tip ?? ''}`.replace(/<[^>]+>/g, '')}`;
   if (say !== announced) { announced = say; $('live').textContent = say; }
   frameView(); // the card's height can change with the text
 }
@@ -767,18 +835,20 @@ function frameView(snap = false) {
   const box = (id: string) => document.getElementById(id)!.getBoundingClientRect(); // all zeros when not displayed
   const card = box('stepcard'), band = box('timeline'), mirror = box('pip');
   viewDxTarget = viewDyTarget = 0;
-  freeW = 1;
+  freeW = freeH = 1;
   if (card.height && sideCard.matches) {
     // the picture gets the room between the oval mirror and the card, above the button band
     const x0 = mirror.width ? mirror.right * 0.9 : 0;
     const tape = box('cam-tools');
     const x1 = tape.width && tape.left < card.left ? tape.left : card.left; // on a phone's side the tape is on this side too
     freeW = (x1 - x0) / w;
+    freeH = band.top / h;
     viewDxTarget = (x0 + x1) / 2 - w / 2;
     viewDyTarget = band.top / 2 - h / 2 + (view === 'pov' ? 0.02 * h : 0);
   } else if (card.height) {
     const y0 = box('knot-btn').bottom;
     viewDyTarget = (y0 + card.top) / 2 - h / 2;
+    freeH = (card.top - y0) / h;
   }
   if (snap) { viewDx = viewDxTarget; viewDy = viewDyTarget; applyViewOffset(); }
 }
@@ -835,6 +905,28 @@ function syncPip() {
   pipEl.title = pov ? 'Through your own eyes · click to switch to it (1)' : 'How it looks in the mirror · click to switch to it (2)';
   pipEl.setAttribute('aria-label', pov ? 'Your own view: switch to it' : 'Mirror view: switch to it');
 }
+/** stand the second camera where it belongs for the step being shown (in the unmirrored world: it is on the centre line) */
+function posePip() {
+  const w = pipEl.clientWidth, h = pipEl.clientHeight, k = program.knotCenter;
+  pipCam.aspect = w / h;
+  if (pipShows() === 'pov') {
+    const at = eyeAt(lean), p = -1.86 - tiltAt(lean);
+    pipCam.fov = Math.max(50, Math.min(120, (2 * Math.atan(fitHalfWidth() / at.distanceTo(k) / pipCam.aspect) * 180) / Math.PI));
+    pipCam.position.copy(at);
+    pipCam.up.set(0, 0.5, 1).normalize();
+    pipCam.lookAt(at.x, at.y + Math.sin(p), at.z + Math.cos(p));
+  } else {
+    pipCam.fov = 30;
+    const t = Math.tan((pipCam.fov / 2) * Math.PI / 180);
+    const half = (fitHalfWidth() + 0.012) * (w / h < 0.7 ? 0.68 : 1); // a narrow frame crops the shoulders rather than shrinking the knot
+    const dist = THREE.MathUtils.lerp(Math.max(half / (t * (w / h)), 0.105 / t), 0.4 / t, back);
+    const y = THREE.MathUtils.lerp(k.y, -0.3, back);
+    pipCam.up.set(0, 1, 0);
+    pipCam.position.set(k.x, y - 0.01, k.z + dist);
+    pipCam.lookAt(k.x, y - 0.03, k.z);
+  }
+  pipCam.updateProjectionMatrix();
+}
 function renderPip() {
   if (pipEl.hidden) return;
   const r = pipEl.getBoundingClientRect();
@@ -846,30 +938,12 @@ function renderPip() {
   const sx = world.scale.x;
   head.visible = neck.visible = wall.visible = !pov;
   shade.visible = pov;
-  pipCam.aspect = w / h;
-  if (pov) {
-    world.scale.x = 1;
-    world.updateMatrixWorld(true);
-    const tanH = fitHalfWidth() / eye.distanceTo(program.knotCenter);
-    pipCam.fov = Math.max(50, Math.min(120, (2 * Math.atan(tanH / pipCam.aspect) * 180) / Math.PI));
-    pipCam.position.copy(eye);
-    pipCam.up.set(0, 0.5, 1).normalize();
-    pipCam.lookAt(eye.x, eye.y + Math.sin(-1.86), eye.z + Math.cos(-1.86));
-  } else {
-    guide.visible = false;
-    for (const m of grabMarkers) m.visible = false;
-    world.scale.x = -1;
-    world.updateMatrixWorld(true);
-    const k = tieGroup.localToWorld(program.knotCenter.clone());
-    pipCam.fov = 30;
-    const t = Math.tan((pipCam.fov / 2) * Math.PI / 180);
-    const half = (fitHalfWidth() + 0.012) * (w / h < 0.7 ? 0.68 : 1); // a narrow frame crops the shoulders rather than shrinking the knot
-    const dist = Math.max(half / (t * (w / h)), 0.105 / t);
-    pipCam.up.set(0, 1, 0);
-    pipCam.position.set(k.x, k.y - 0.01, k.z + dist);
-    pipCam.lookAt(k.x, k.y - 0.03, k.z);
-  }
-  pipCam.updateProjectionMatrix();
+  insetThread.group.visible = guide.visible;
+  guide.visible = false;
+  if (!pov) for (const m of grabMarkers) m.visible = false;
+  world.scale.x = pov ? 1 : -1;
+  world.updateMatrixWorld(true);
+  posePip();
   // drawn into its own picture, then laid into the canvas as an oval, so the mirror can be round.
   // It is refreshed every other frame, which nobody can see and phones are glad of.
   const dpr = renderer.getPixelRatio();
@@ -880,7 +954,7 @@ function renderPip() {
     pipOf = view;
     const bg = scene.background;
     scene.background ??= pipBack; // the illustrated looks draw their own backdrop; the inset needs one
-    thread.viewHeight = h;
+    insetThread.viewHeight = h;
     renderer.setRenderTarget(pipRT);
     renderer.render(scene, pipCam);
     renderer.setRenderTarget(null);
@@ -888,6 +962,7 @@ function renderPip() {
   }
   world.scale.x = sx;
   world.updateMatrixWorld(true);
+  insetThread.group.visible = false;
   for (const [o, v] of shown) o.visible = v;
 
   const size = renderer.getSize(new THREE.Vector2());

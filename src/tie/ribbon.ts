@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TieSim } from './sim';
-import { TEX_SCALE } from './fabric';
+import { TEX_SCALE, tieUniforms } from './fabric';
 
 const ACROSS = [-1, -0.6, 0, 0.6, 1];
 
@@ -68,14 +68,17 @@ export class Ribbon {
       n.crossVectors(t, sd).normalize();
       out.set(p.x, 0, p.z).normalize();
       const bulgeSign = n.dot(out) >= 0 ? 1 : -1;
+      // Where the wide end lies in front, the hanging narrow end is drawn a touch closer to the shirt: the two
+      // rest within a millimetre or two of each other, and the narrow one must never show through.
+      const under = i < sim.kinStart ? 0.0035 * sim.tailFront * sim.tailLayered * Math.min(1, (sim.kinStart - i) / 10) : 0;
       const bulge = Math.min(0.0025, half * 0.06) * bulgeSign;
       for (let j = 0; j < A; j++) {
         const a = ACROSS[j];
         const k = (i * A + j) * 3;
         const dome = bulge * (1 - a * a);
-        P[k] = p.x + sd.x * half * a + n.x * dome;
+        P[k] = p.x + sd.x * half * a + n.x * dome - out.x * under;
         P[k + 1] = p.y + sd.y * half * a + n.y * dome;
-        P[k + 2] = p.z + sd.z * half * a + n.z * dome;
+        P[k + 2] = p.z + sd.z * half * a + n.z * dome - out.z * under;
         const u = (i * A + j) * 2;
         U[u] = (half * a) / TEX_SCALE;
         U[u + 1] = s / TEX_SCALE;
@@ -103,6 +106,7 @@ export class Ribbon {
     const { sim, shade } = this;
     const M = sim.M, A = ACROSS.length;
     const k = sim.program.knotCenter;
+    const sheer = tieUniforms.uSheer.value;
     const near: number[] = [];
     for (let i = 0; i < M; i++) if (sim.pos[i].distanceToSquared(k) < 0.13 * 0.13) near.push(i);
     const raw = new Float32Array(M);
@@ -123,7 +127,8 @@ export class Ribbon {
         const halfW = (this.width(sim.s(j)) * sim.gather[j]) / 2;
         const reach = Math.min(R, halfW + 0.004);
         if (lat >= reach) continue;
-        cover += (1 - lat / reach) * Math.min(1, depth / 0.004);
+        const s = sim.s(j), thin = s > sheer.x && s < sheer.y ? 1 - sheer.z : 1;
+        cover += (1 - lat / reach) * Math.min(1, depth / 0.004) * thin;
       }
       raw[i] = cover;
     }

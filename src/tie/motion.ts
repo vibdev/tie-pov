@@ -8,12 +8,19 @@ import { OUTSIDE, type TieSim } from './sim';
 const DUR: Record<MoveKind, number> = { reshape: 1.5, lay: 1.8, thread: 3.6, cinch: 2.8 };
 const sstep = (a: number, b: number, x: number) => smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
 
+/** a threaded move first lifts the tip to the opening (this share of the move), then draws the end through */
+const LIFT = 0.36;
+/** how much of an end of length L is through the opening at progress e */
+const drawn = (e: number, L: number) => (e < LIFT ? 0 : easeInOut((e - LIFT) / (1 - LIFT)) * L);
+
 export interface Move {
   kind: MoveKind;
   /** seconds at 1× speed */
   dur: number;
   /** pin the fabric for progress e in [0, 1] */
   apply(e: number): void;
+  /** threaded moves: the stretch of fabric (m from the narrow tip) not yet through the opening */
+  waiting?(e: number): [number, number];
 }
 
 /** z of the front of the knot as tied so far */
@@ -143,7 +150,10 @@ export class Choreo {
       : kind === 'thread' ? this.thread(from, to)
       : kind === 'cinch' && step.landmarks ? this.cinch(from, to, step.landmarks)
       : this.reshape(to);
-    return { kind, dur: DUR[kind], apply };
+    const begins = step.state.headLen + this.paths[to].ctrlArc[this.program.steps[from].state.cps.length - 1];
+    const { total } = this.program;
+    const waiting = kind === 'thread' ? (e: number): [number, number] => [begins, total - drawn(e, total - begins)] : undefined;
+    return { kind, dur: DUR[kind], apply, waiting };
   }
 
   // ---------------------------------------------------------------- lay
@@ -220,7 +230,6 @@ export class Choreo {
     // the returning half of the fold lies just in front of the hanging half (and clear of the narrow end)
     const off = out.clone().multiplyScalar(0.013);
     if (program.steps[from].state.tailKind === 'back') off.x += Math.sign(A.x || 1) * 0.022;
-    const LIFT = 0.36;
     let snap: THREE.Vector3[] | null = null;
     return (e: number) => {
       snap ??= sim.pos.map((p) => p.clone());
@@ -228,7 +237,7 @@ export class Choreo {
       const base = this.pinRoute(path, st.headLen, e0, hang, e0, sstep(0, 0.3, e), a0);
       const M = sim.M;
       sim.gripIndex = Math.max(base + 1, M - 1 - Math.round(0.025 / sim.ds));
-      const sigma = e < LIFT ? 0 : easeInOut((e - LIFT) / (1 - LIFT)) * L; // how far the tip is past the opening
+      const sigma = drawn(e, L); // how far the tip is past the opening
       const D = e < LIFT ? L - (L / 2) * easeInOut(e / LIFT) : (L - sigma) / 2; // where the fold is
       const settle = sstep(0, 0.12, e);
       const aim = sstep(LIFT * 0.6, LIFT, e);

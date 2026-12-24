@@ -1,6 +1,6 @@
 import { CP, cp, v3, polyLength, smooth } from '../tie/path';
 import { LEFT, bodyFront } from '../scene/bodyShape';
-import { neckCore } from './finkmao';
+import { CHECK, neckCore } from './finkmao';
 import type { Program, Step } from './types';
 
 export const KB = v3(0, -0.022, 0.092);
@@ -114,59 +114,64 @@ export function buildBowTie(lefty: boolean): Program {
   const steps: Step[] = [
     {
       title: 'Drape it',
-      text: `Hang the bow tie around your neck with the end on your <b>${sideName(false)}</b> about 4 cm longer.`,
+      text: `Hang the bow tie with the end on your <b>${sideName(false)}</b> about <b>4 cm longer</b>.`,
       move: 'reshape',
       state: st(s0, hA, null, null),
       tip: 'If your bow tie is adjustable, set it to your collar size first.',
     },
     {
       title: 'Cross over',
-      text: `Cross the long end <b>over</b> the short end at your throat.`,
+      text: `Cross the long end <b>over</b> the short end, at your throat.`,
+      tip: 'Pinch the crossing with your other hand.',
       move: 'lay',
       state: st(s1, hA, 'grip', 'knot'),
     },
     {
       title: 'Up through the neck loop',
-      text: 'Bring the long end <b>up behind</b> and through the neck loop. Draw it snug. This is the base knot.',
+      text: 'Take the long end <b>up behind</b> and <b>out through the neck loop</b>. Pull it snug.',
+      tip: `${CHECK} this base knot sits close against your collar.`,
       move: 'lay',
       state: st(s2, hA, 'grip', 'knot'),
     },
     {
       title: 'Long end out of the way',
-      text: `Flip the long end <b>over your ${sideName(false)} shoulder</b> so it is out of the way. The short end stays hanging down.`,
+      text: `Flip the long end <b>over your ${sideName(false)} shoulder</b>.`,
+      tip: `${CHECK} only the short end hangs down now.`,
       move: 'reshape',
       state: st(s3a, hA, 'grip', 'knot'),
     },
     {
       title: 'Fold the front loop',
-      text: `Lift the short end and <b>fold it back on itself</b> at its widest point. Hold the fold sideways across your collar, loop out to your <b>${sideName(false)}</b>. This is the front bow loop.`,
+      text: `<b>Fold the short end</b> at its widest point. Hold it <b>across your collar</b>, fold out to your <b>${sideName(false)}</b>.`,
       move: 'reshape',
       state: st(s3, 0, foldPt, 'knot'),
-      tip: 'Keep hold of this loop from here on. Everything else is tied around it.',
+      tip: 'This is the front loop. Keep hold of it from here on.',
     },
     {
       title: 'Drop it over',
-      text: 'Keep holding the front loop. Let the long end drop straight down <b>over the middle</b> of it.',
+      text: 'Let the long end drop <b>over the middle</b> of the front loop.',
+      tip: `${CHECK} it hangs straight down the front.`,
       move: 'reshape',
       state: st(s4, 0, 'grip', pinchFront),
     },
     {
       title: 'Fold the long end',
-      text: 'Pinch the long end where it is widest and <b>fold it back up</b> on itself, so the fold points up toward your chin.',
+      text: 'Pinch the long end at its widest point and <b>fold it back up</b>, fold toward your chin.',
       move: 'lay',
       state: st(s5a, 0, 'grip', pinchFront),
-      tip: 'The back loop must be folded the same way up as the front loop, or the bow will twist.',
+      tip: 'Fold it the same way up as the front loop, or the bow twists.',
     },
     {
       title: 'Push it through',
-      text: `With a finger, open the <b>gap behind the front loop</b> (just under the centre knot). <b>Push the fold through</b> that gap, out to your <b>${sideName(true)}</b>.`,
+      text: `Open the <b>gap behind the front loop</b>. <b>Push the fold through</b>, out to your <b>${sideName(true)}</b>.`,
       move: 'lay',
       state: st(s5, 0, 'grip', gapPt),
-      tip: 'This is the fiddly part, so take your time. Open the gap first, then feed the fold through. Do not pull the tip.',
+      tip: 'Fiddly, so take your time. Feed the fold in with a finger. Do not pull the tip.',
     },
     {
       title: 'Balance it',
-      text: 'Tug opposite loops gently to tighten, then pull the folded edges to even out the wings.',
+      text: 'Tug <b>opposite loops</b> to tighten. Pull the folds to <b>even out the wings</b>.',
+      tip: 'Slightly uneven looks better. It shows you tied it.',
       move: 'reshape',
       state: st(s6, 0, null, null),
     },

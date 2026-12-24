@@ -12,6 +12,8 @@ export interface Fabric {
   wide?: string;
   /** colour of the narrow end's half; the change-over is hidden at the back of the neck */
   narrow?: string;
+  /** a pair of woven stripes along the narrow half, so the two ends differ by more than colour */
+  pinstripe?: string;
 }
 
 function twill(g: CanvasRenderingContext2D, S: number, alpha = 0.07) {
@@ -57,11 +59,12 @@ const NARROW = '#8b8fa6';
 export const FABRICS: Fabric[] = [
   {
     id: 'two-tone',
-    name: 'Two-tone: wide end red, narrow end blue',
-    swatch: 'linear-gradient(90deg,#2f5597 0 38%,#d8412c 38%)',
+    name: 'Two-tone: wide end plain red, narrow end striped blue',
+    swatch: 'linear-gradient(90deg,#2f5597 0 9%,#f6ecd6 9% 14%,#2f5597 14% 28%,#f6ecd6 28% 33%,#2f5597 33% 42%,#d8412c 42%)',
     sheen: '#ffd9cf',
     wide: '#ea3f29',
     narrow: '#2c5cb8',
+    pinstripe: '#f3e6c8',
     draw: (g, S, weave) => {
       g.fillStyle = '#f4f4f4';
       g.fillRect(0, 0, S, S);
@@ -135,7 +138,7 @@ export function fabricTexture(f: Fabric, anisotropy: number, printed: boolean) {
   t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = anisotropy;
+  t.anisotropy = printed || id !== 'two-tonefalse' ? anisotropy : 1; // that one is plain white: nothing to sharpen
   cache.set(id, t);
   return t;
 }
@@ -143,7 +146,24 @@ export function fabricTexture(f: Fabric, anisotropy: number, printed: boolean) {
 /** metres of tie per texture repeat (the ribbon's uv is in these units) */
 export const TEX_SCALE = 0.06;
 /** shared by every fabric material: where along the tie (m from the narrow tip) the back of the neck is */
-export const tieUniforms = { uSplit: { value: 0.7 } };
+export const tieUniforms = {
+  uSplit: { value: 0.7 },
+  /** a stretch of the tie gone sheer, to show what is under it: from, to (m from the narrow tip), how much */
+  uSheer: { value: new THREE.Vector3(0, 0, 0) },
+  /** the narrow end up to here (m from its tip) is tucked away out of sight */
+  uTuck: { value: 0 },
+};
+const SHEER_GLSL = 'float sheerAt(float s) { return uSheer.z * smoothstep(uSheer.x, uSheer.x + 0.02, s) * (1.0 - smoothstep(uSheer.y - 0.015, uSheer.y, s)); }';
+
+/** sheer cloth lets most of the light through, so it casts only a thin shadow */
+export const tieShadowMaterial = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+tieShadowMaterial.onBeforeCompile = (sh) => {
+  sh.uniforms.uSheer = tieUniforms.uSheer;
+  sh.uniforms.uTuck = tieUniforms.uTuck;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vS;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvS = uv.y * ${(0.06).toFixed(3)};`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uSheer; uniform float uTuck; varying float vS;\n${SHEER_GLSL}`)
+    .replace('#include <map_fragment>', '#include <map_fragment>\nif (vS < uTuck) discard;\nif (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < 0.85 * sheerAt(vS)) discard;');
+};
 
 /** @param ribbed woven ribs you can follow by eye, and a lining framed in the tie's own colour */
 export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
@@ -156,28 +176,40 @@ export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
     sheenColor: new THREE.Color(f.sheen),
     side: THREE.DoubleSide,
     vertexColors: true, // contact shading from the ribbon (see below)
+    // the ribbon is one strip, drawn from the narrow tip to the wide one, so a sheer end lies over what is already drawn
+    transparent: ribbed,
+    forceSinglePass: true,
   });
   const uniforms = {
     ...tieUniforms,
     uWide: { value: new THREE.Color(f.wide ?? '#ffffff') },
     uNarrow: { value: new THREE.Color(f.narrow ?? f.wide ?? '#ffffff') },
+    uPin: { value: new THREE.Color(f.pinstripe ?? '#000000') },
     uBack: { value: new THREE.Color(ribbed ? '#f0d9a8' : '#efe6d3') },
   };
-  if (ribbed) m.defines = { ...m.defines, RIBBED: '' };
+  if (ribbed) m.defines = { ...m.defines, RIBBED: '', ...(f.pinstripe ? { PINSTRIPE: '' } : {}) };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float face; attribute float rim; varying float vFace; varying float vRim;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = face; vRim = rim;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uSplit; uniform vec3 uWide; uniform vec3 uNarrow; uniform vec3 uBack; varying float vFace; varying float vRim;\n${CLOTH_GLSL}\nbool gLining = false;`)
+      .replace('#include <common>', `#include <common>\nuniform float uSplit; uniform vec3 uWide; uniform vec3 uNarrow; uniform vec3 uBack; uniform vec3 uPin; uniform vec3 uSheer; uniform float uTuck; varying float vFace; varying float vRim;\n${CLOTH_GLSL}\n${SHEER_GLSL}\nbool gLining = false;`)
       // the two ends in their own colours, and the lining (with its seam) on the back face
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         {
           vec2 m = vMapUv * ${TEX_SCALE.toFixed(3)};
+          if (m.y < uTuck) discard;
           diffuseColor.rgb *= mix(uNarrow, uWide, smoothstep(uSplit - 0.03, uSplit + 0.03, m.y));
+          #ifdef PINSTRIPE
+          {
+            float px = fwidth(m.x) + 1e-6, half_ = max(0.0011, 0.9 * px); // never thinner than it can be drawn
+            float on = 1.0 - smoothstep(half_ - 0.5 * px, half_ + 0.5 * px, abs(abs(m.x) - vRim * 0.42));
+            diffuseColor.rgb = mix(diffuseColor.rgb, uPin, 0.92 * on * smoothstep(3.0 * px, 5.0 * px, vRim) * (1.0 - step(uSplit, m.y)));
+          }
+          #endif
           if (abs(vFace) > 0.5 && gl_FrontFacing == (vFace > 0.0)) {
             #ifdef RIBBED
               // the lining: pale satin, framed by the tie's own cloth turned over the edge, a red seam up the middle
@@ -232,7 +264,15 @@ export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
       // Apply the ribbon's contact shade to *all* light (diffuse, sheen, reflections), not just the
       // diffuse colour; otherwise the sheen washes out the layering cue.
       .replace('#include <color_fragment>', '')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= vColor.rgb;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', `outgoingLight *= vColor.rgb;
+        #ifdef RIBBED
+        { // sheer: the cloth thins to organza, its sewn edge stays
+          float sheer = sheerAt(vMapUv.y * ${TEX_SCALE.toFixed(3)});
+          float hem = 1.0 - smoothstep(0.0016, 0.0032, vRim - abs(vMapUv.x * ${TEX_SCALE.toFixed(3)}));
+          diffuseColor.a = mix(1.0, mix(0.17, 0.8, hem), sheer);
+        }
+        #endif
+        #include <opaque_fragment>`);
   };
   return m;
 }

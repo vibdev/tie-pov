@@ -148,12 +148,13 @@ export function buildTailoredBody() {
     const { a, b } = easedTorso(y);
     return v3(Math.sin(t) * (a + grow), y, Math.cos(t) * (b + grow));
   };
-  add(clothGrid(torso(-0.004, -0.625), 96, 90), cotton);
+  // The waist sits where a tie of the right length ends: every knot's wide tip comes to rest at y = -0.575.
+  add(clothGrid(torso(-0.004, -0.6), 96, 90), cotton);
   const plain = (g: THREE.BufferGeometry) => { g.deleteAttribute('cloth'); return g; };
-  add(plain(clothGrid(torso(-0.6, -0.88), 48, 10)), wool);
-  add(plain(clothGrid(torso(-0.605, -0.645, 0.004), 64, 2)), leather);
+  add(plain(clothGrid(torso(-0.575, -0.88), 48, 10)), wool);
+  add(plain(clothGrid(torso(-0.576, -0.616, 0.006), 64, 2)), leather);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.042, 0.008), brass);
-  buckle.position.set(0, -0.625, bodyFront(0, -0.625) + 0.008);
+  buckle.position.set(0, -0.596, bodyFront(0, -0.596) + 0.008);
   body.add(buckle);
 
   const front = (x: number, y: number, lift = 0) => {
@@ -169,9 +170,9 @@ export function buildTailoredBody() {
   const PW = 0.0165;
   add(clothGrid((u, v) => {
     const x = mix(-PW, PW, u), edge = Math.min(1, Math.min(u, 1 - u) * 14);
-    return front(x, mix(-0.012, -0.61, v), 0.0014 * Math.sqrt(edge));
+    return front(x, mix(-0.012, -0.585, v), 0.0014 * Math.sqrt(edge));
   }, 18, 70), collarCotton, false);
-  for (const s of [1, -1]) seams.run(line(80, (t) => [s * (PW - 0.0038), mix(-0.03, -0.6, t)], 0.0014), THREAD);
+  for (const s of [1, -1]) seams.run(line(80, (t) => [s * (PW - 0.0038), mix(-0.03, -0.575, t)], 0.0014), THREAD);
 
   // ---- buttons, four holes, cross-stitched in red
   const prof = [[0, 0.0011], [0.0036, 0.0011], [0.0042, 0.0018], [0.0054, 0.002], [0.006, 0.0012], [0.006, 0]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -182,7 +183,7 @@ export function buildTailoredBody() {
     const n = v3(0, 0, 1).applyQuaternion(q);
     for (const s of [1, -1]) seams.run([-1, 1].map((k) => ({ p: v3(k * 0.0015, k * s * 0.0015, 0.00115).applyQuaternion(q).add(p), n })), '#c8402c', 0.0042, 0.0038, 0.0004);
   };
-  for (let y = -0.1; y > -0.6; y -= 0.095) {
+  for (let y = -0.1; y > -0.55; y -= 0.095) {
     const n = frontN(0, y), p = front(0, y, 0.0014);
     const b = new THREE.Mesh(bGeo, pearl);
     b.position.copy(p);
@@ -362,10 +363,13 @@ export function paintedWall() {
 
 /** a paned window, for the sun to shine through */
 export function windowGobo() {
-  return canvasTexture(512, 512, (g) => {
+  const t = canvasTexture(512, 512, (g) => {
     g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
     g.filter = 'blur(6px)'; g.fillStyle = '#fff';
     g.translate(256, 256); g.rotate(-0.32); g.translate(-256, -256);
     for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) g.fillRect(34 + x * 150, 24 + y * 155, 138, 143);
   });
+  // it is a blur already: the plainest filtering will do, and it is looked up for every pixel on screen
+  t.anisotropy = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  return t;
 }

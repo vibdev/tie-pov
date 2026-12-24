@@ -13,7 +13,7 @@ import type { DensePath } from '../tie/path';
 const VERT = /* glsl */ `
 attribute vec3 iPos; attribute vec3 iDir;
 attribute vec4 iInfo; // half length, order along the path 0..1, kind (0 over, 1 under, 2/3 arrowhead), pitch
-uniform float uH, uSewn, uEdge;
+uniform float uH, uSewn, uEdge, uFine;
 varying vec3 vN; varying float vAlong; varying float vOrder; varying float vFront;
 void main() {
   float kind = iInfo.z;
@@ -22,18 +22,19 @@ void main() {
   vec4 c = modelViewMatrix * vec4(iPos, 1.0);
   vec3 d = normalize(mat3(modelViewMatrix) * iDir);
   float m = -c.z * 2.0 / (projectionMatrix[1][1] * uH); // metres per css pixel, here
-  float r = kind < 0.5 ? max(0.00085, 2.8 * m) : kind < 1.5 ? max(0.0007, 2.15 * m) : max(0.00095, 3.1 * m);
+  float t = m * uFine; // the least a thread may be
+  float r = kind < 0.5 ? max(0.00085, 2.8 * t) : kind < 1.5 ? max(0.0007, 2.15 * t) : max(0.00095, 3.1 * t);
   float h = iInfo.x;
   if (kind > 1.5) { // the arrowhead lies flat to the viewer, pointing the way the thread ran
     vec2 p = d.xy; float l = length(p);
     p = l > 0.12 ? p / l : vec2(0.0, 1.0);
     float a = kind < 2.5 ? 0.74 : -0.74;
     vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * -p;
-    h = max(0.0036, 8.0 * m);
+    h = max(0.0036, 8.0 * t);
     d = vec3(q, 0.0);
     c.xyz += d * h;
   } else h = max(r * 0.3, min(h, iInfo.w * 0.5 - r * 1.55 / max(0.25, length(cross(d, normalize(c.xyz)))))); // thicker thread, but the gaps stay open
-  r = r * pop + uEdge * max(0.0002, 1.2 * m) * grow;
+  r = r * pop + uEdge * max(0.0002, 1.2 * t) * grow;
   vec3 v = normalize(-c.xyz);
   vec3 x = cross(d, v);
   x = dot(x, x) > 1e-4 ? normalize(x) : vec3(1.0, 0.0, 0.0);
@@ -52,7 +53,13 @@ void main() {
 }`;
 
 const FRAG = /* glsl */ `
-uniform float uEdge, uHand;
+uniform float uEdge, uHand, uInset;
+vec3 undevelop(vec3 c) { // the second view is developed like a print after it is drawn: undo that for the thread, so its yellow stays its yellow
+  vec3 x = c;
+  for (int i = 0; i < 3; i++) x -= (mix(x, x * x * (3.0 - 2.0 * x), 0.4) - c) / (0.6 + 2.4 * x * (1.0 - x));
+  c = x;
+  return -log(1.0 - min(pow(clamp(c, 0.0, 1.0), vec3(2.2)), 0.985)) / 0.86;
+}
 varying vec3 vN; varying float vAlong; varying float vOrder; varying float vFront;
 void main() {
   if (vFront < 0.0) discard; // culled here, not by winding: the mirror turns every triangle round
@@ -66,7 +73,7 @@ void main() {
     c = mix(c, vec3(1.0, 0.93, 0.62), 0.55 * pow(l, 6.0));
     float at = 1.0 - smoothstep(0.0, 0.075, abs(vOrder - uHand)); // where the tie is right now
     c = mix(c, vec3(1.0, 0.97, 0.82), 0.65 * at);
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(uInset > 0.5 ? undevelop(c) : c, 1.0);
   }
 }`;
 
@@ -79,15 +86,17 @@ export class Thread {
   private uH = { value: 900 };
   private uSewn = { value: 1 };
   private uHand = { value: -1 };
+  private uFine = { value: 1 };
   private geo = new THREE.InstancedBufferGeometry();
 
-  constructor() {
+  /** @param inset drawn into the small second view rather than straight to the screen */
+  constructor(inset = false) {
     const cap = new THREE.CapsuleGeometry(1, 2, 4, 10, 1);
     this.geo.index = cap.index;
     this.geo.setAttribute('position', cap.getAttribute('position'));
     this.geo.instanceCount = 0;
     const mat = (edge: number) => new THREE.ShaderMaterial({
-      uniforms: { uH: this.uH, uSewn: this.uSewn, uHand: this.uHand, uEdge: { value: edge } },
+      uniforms: { uH: this.uH, uSewn: this.uSewn, uHand: this.uHand, uFine: this.uFine, uInset: { value: inset ? 1 : 0 }, uEdge: { value: edge } },
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     });
     for (const [edge, order] of [[1, 10], [0, 11]]) {
@@ -99,6 +108,8 @@ export class Thread {
   }
 
   set viewHeight(h: number) { this.uH.value = h; }
+  /** 1 at full size; less makes a finer thread, for a small picture */
+  set fineness(f: number) { this.uFine.value = f; }
   /** how much of the thread is in the cloth, 0..1 */
   set sewn(t: number) { this.uSewn.value = t; }
   get sewn() { return this.uSewn.value; }
