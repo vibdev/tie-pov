@@ -151,7 +151,7 @@ export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
     map: fabricTexture(f, anisotropy, !ribbed),
     roughness: ribbed ? 0.46 : 0.6,
     metalness: 0,
-    sheen: ribbed ? 0.4 : 0.6,
+    sheen: ribbed ? 0.22 : 0.6,
     sheenRoughness: 0.4,
     sheenColor: new THREE.Color(f.sheen),
     side: THREE.DoubleSide,
@@ -208,13 +208,23 @@ export function fabricMaterial(f: Fabric, anisotropy: number, ribbed = true) {
           // not painted: they fade before they get too fine for the screen, and never shimmer.
           const float PITCH = 0.0021;
           vec2 m = vMapUv * ${TEX_SCALE.toFixed(3)};
-          float ph = 6.28318 * dot(m, vec2(0.42, 0.9)) / PITCH;
-          vec2 d = 6.28318 / PITCH * vec2(dot(dFdx(m), vec2(0.42, 0.9)), dot(dFdy(m), vec2(0.42, 0.9)));
-          float show = 1.0 - smoothstep(0.13, 0.3, length(d) / 6.28318);
-          if (gLining) show = 0.0;
-          float w = 0.5 + 0.5 * cos(ph);
-          normal = clothTilt(-vViewPosition, normal, -sin(ph) * d * PITCH * 0.062 * show, faceDirection);
-          diffuseColor.rgb *= gLining ? 1.0 : mix(0.88, 0.74 + 0.3 * sqrt(w), show);
+          float s = dot(m, vec2(0.42, 0.9)) / PITCH;
+          vec2 d = vec2(dot(dFdx(m), vec2(0.42, 0.9)), dot(dFdy(m), vec2(0.42, 0.9))) / PITCH;
+          float f = length(d); // ribs per pixel
+          vec2 dH = vec2(0.0); float shade = 0.0, all = 0.0;
+          for (int i = 0; i < 2; i++) { // as the fine ribs fade, ribs twice the size take over, fainter; then plain silk
+            float k = i == 0 ? 1.0 : 0.5;
+            float show = 1.0 - smoothstep(0.13, 0.28, f * k);
+            if (i == 1) show *= 0.7 * smoothstep(0.13, 0.28, f);
+            float a = 6.28318 * s * k;
+            dH -= sin(a) * d * PITCH * 0.39 * show;
+            shade += show * (0.74 + 0.3 * sqrt(0.5 + 0.5 * cos(a)));
+            all += show;
+          }
+          if (!gLining) {
+            normal = clothTilt(-vViewPosition, normal, dH, faceDirection);
+            diffuseColor.rgb *= mix(0.88, shade / max(all, 1e-4), min(all, 1.0));
+          }
           diffuseColor.rgb *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.0009, vRim - abs(m.x))); // the edge has thickness
         }
         #endif`,

@@ -103,12 +103,12 @@ export function buildFinkMao(seq: string, lefty: boolean, look: KnotLook = { top
   const startState: TieState = { cps: clone(core), headLen: 0, tailKind: 'free', right: null, left: null };
   steps.push({
     title: 'Drape it',
-    text: `Hang the tie around your neck${seamOut ? ' <b>seam-side out</b> (inside-out)' : ' with the seam facing your shirt'}. Wide end on your <b>${side('R')}</b>, hanging well below the narrow end.`,
+    text: `Hang the tie around your neck, ${seamOut ? '<b>seam side out</b> (inside-out)' : 'with the seam against your shirt'}. The wide end goes on your <b>${side('R')}</b>, hanging well below the narrow end.`,
     move: 'reshape',
     state: startState,
     tip: seamOut
-      ? 'This knot starts inside-out — the seam faces away from you. It flips right-side out as you tie.'
-      : 'Rule of thumb: start with the tip of the narrow end around your sternum.',
+      ? 'This knot starts inside-out: in the mirror, you should see the seam. The tie turns the right way out as you go.'
+      : 'A good start: the tip of the narrow end sits around your breastbone.',
   });
 
   let nf = 0, nb = 0;
@@ -147,14 +147,14 @@ export function buildFinkMao(seq: string, lefty: boolean, look: KnotLook = { top
           : `Cross the wide end <b>under</b> the narrow end, to your <b>${side(m.r)}</b>.`;
       } else if (cur === 'C') {
         title = `Down to your ${side(m.r)}`;
-        text = `Pull the wide end down ${m.front ? '<b>across the front</b>' : '<b>behind</b> the knot'} and out to your <b>${side(m.r)}</b>.`;
+        text = `Bring the wide end down ${m.front ? '<b>across the front</b>' : '<b>behind</b> the knot'} and out to your <b>${side(m.r)}</b>.`;
       } else {
         title = m.front ? `Across the front` : `Behind to your ${side(m.r)}`;
         text = m.front
           ? `Bring the wide end <b>across the front</b> of the knot to your <b>${side(m.r)}</b>.`
           : `Pass the wide end <b>behind</b> the knot to your <b>${side(m.r)}</b>.`;
       }
-      if (m.front && nextIsC && lastBeforeTuck) text += ' This band becomes the face of the knot — keep it flat and keep a finger in it.';
+      if (m.front && nextIsC && lastBeforeTuck) text += ' This band becomes the face of the knot, so lay it flat and keep a finger behind it.';
     } else {
       const xa = cur === 'S' ? -LEFT * 0.01 : rx(cur as Region);
       pts.push(cp(xa * 0.4, Ky - 0.01, z, 0.6));
@@ -165,10 +165,10 @@ export function buildFinkMao(seq: string, lefty: boolean, look: KnotLook = { top
       if (m.front) nb++; else nf++;
       pts.push(cp(0, Ky + 0.018, fallZ, 0.6));
       tailKind = m.front ? 'back' : 'front';
-      title = 'Up through the neck loop';
+      title = m.front ? 'Over and into the neck loop' : 'Up through the neck loop';
       text = m.front
-        ? `Lift the wide end up <b>in front</b> and feed it, tip first, over the top and down <b>into the neck loop</b>. Pull it all the way through so it hangs behind the knot.`
-        : `Feed the wide end, tip first, up <b>behind</b> the knot and <b>through the neck loop</b>. Pull it all the way through so it flops out toward you.`;
+        ? `Lift the wide end up <b>in front</b>, tip first, then over the top and <b>down into the neck loop</b>. Draw it all the way through, so it hangs behind the knot.`
+        : `Bring the wide end up <b>behind</b> the knot, tip first, and <b>through the neck loop</b>. Draw it through slowly and let it fall toward you.`;
     }
     cur = m.r;
     looseEnds.push(pts.length - 1);
@@ -189,8 +189,8 @@ export function buildFinkMao(seq: string, lefty: boolean, look: KnotLook = { top
   const hy = Ky - 0.075;
   pts.push(cp(0, hy, bodyFront(0, hy) + 0.018, 1));
   steps.push({
-    title: 'Through the front',
-    text: 'Point the tip of the wide end <b>down behind the front band</b> you just made, and pull it all the way through.',
+    title: 'Down through the front',
+    text: 'Point the tip of the wide end <b>down behind the front band</b> you just made, and draw it all the way through.',
     code: 'T',
     move: 'thread',
     state: { cps: clone(pts), headLen: 0, tailKind: 'front', right: 'grip', left: 'knot' },
@@ -265,11 +265,11 @@ export function buildFinkMao(seq: string, lefty: boolean, look: KnotLook = { top
 
   steps.push({
     title: 'Snug it up',
-    text: `With your ${side('R')} hand, <b>hold the narrow end</b> behind the wide blade. With your ${side('L')} hand, <b>slide the knot up</b> to your collar, pinching just under it to make a dimple.`,
+    text: `With your ${side('R')} hand, <b>hold the narrow end</b>, behind the wide one. With your ${side('L')} hand, <b>slide the knot up</b> to your collar, pinching just under it to make a dimple.`,
     move: 'cinch',
     landmarks: [[0, 0], [2, 2], [rc, rc], ...looseEnds.map((l, i) => [l, tightEnds[i]] as [number, number]), [pts.length - 1, fin.length - 1]],
     state: { cps: fin, headLen: 0, tailKind: 'front', right: 'narrow', left: 'knot' },
-    tip: 'The tip of the wide end should just touch the top of your belt buckle.',
+    tip: 'Check the length: the wide tip should just touch the top of your belt buckle.',
   });
 
   // Fabric budget

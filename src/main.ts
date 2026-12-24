@@ -71,9 +71,14 @@ const neck = bodyGroup.getObjectByName('neck')!;
 world.add(bodyGroup);
 const head = buildHead(skinMaterial);
 world.add(head);
+/** the shadow under your own chin, where the collar would otherwise look empty */
+const shade = bodyGroup.getObjectByName('shade') ?? new THREE.Object3D();
+let wall: THREE.Object3D = new THREE.Object3D(); // the room behind you: only the mirror and orbit views see it
 
-if (sewn) dressSewn({ renderer, scene, world, skin: skinMaterial, hemi, key, fill });
-else {
+if (sewn) {
+  dressSewn({ renderer, scene, world, skin: skinMaterial, hemi, key, fill });
+  wall = world.getObjectByName('wall')!;
+} else {
   // the plain floor the older looks were made for
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -155,9 +160,11 @@ function renderThumb(k: KnotDef) {
   const rb = new Ribbon(sm, prog.width, tieMat);
   for (let i = 0; i < 16; i++) rb.update();
 
-  const hidden: [THREE.Object3D, boolean][] = [ribbon!.mesh, guide, head, neck].map((o) => [o, o.visible]);
+  const hidden: [THREE.Object3D, boolean][] = [ribbon!.mesh, guide, head, neck, wall, shade, ...grabMarkers].map((o) => [o, o.visible]);
   ribbon!.mesh.visible = guide.visible = false;
-  head.visible = neck.visible = true;
+  for (const m of grabMarkers) m.visible = false;
+  head.visible = neck.visible = wall.visible = true;
+  shade.visible = false;
   const sx = world.scale.x;
   world.scale.x = -1; // as seen in a mirror
   tieGroup.add(rb.mesh);
@@ -167,7 +174,7 @@ function renderThumb(k: KnotDef) {
   const W = renderer.domElement.width, H = renderer.domElement.height;
   thumbCam.aspect = W / H;
   // frame a square of half-height `r` around the knot, whatever the canvas shape
-  const r = k.kind === 'bow' ? 0.08 : 0.082;
+  const r = k.kind === 'bow' ? 0.08 : 0.068;
   const sq = Math.min(W, H);
   const halfV = r * (H / sq);
   thumbCam.fov = (2 * Math.atan(halfV / 0.32) * 180) / Math.PI;
@@ -267,9 +274,10 @@ function rebuildGuide(i: number) {
   const path = choreo.paths[i];
   const st = program.steps[i].state;
   const s0 = path.ctrlArc[program.steps[i - 1].state.cps.length - 1];
-  // an end that comes out over the top falls on toward you: the thread shows that too
-  const out = mk === 'thread' && st.tailKind === 'front' && st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0;
-  thread.sew(path, s0, choreo.routeLen[i] + out, (s) => program.width(s + st.headLen));
+  // an end that is pulled through falls on down your front: the thread shows that too
+  const falls = mk === 'thread' && st.tailKind === 'front';
+  const out = !falls ? 0 : st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0.09;
+  thread.sew(path, s0, choreo.routeLen[i] + out, (s) => program.width(s + st.headLen), perPixel(program.knotCenter), view === 'pov' ? eye : new THREE.Vector3(0, -0.04, 0.7));
   guide.visible = showGuide;
 }
 function updateGuide(dt: number) {
@@ -338,14 +346,12 @@ function updateTie(dt: number) {
 // ---------- grab markers: where your hands should be holding ----------
 const markerTex = stitchedRing();
 const grabMarkers = [0, 1].map(() => {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, depthTest: false, transparent: true, opacity: 0 }));
-  m.renderOrder = 20;
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, color: '#fff6e2', depthTest: false, transparent: true, opacity: 0, toneMapped: false }));
+  m.renderOrder = 9; // under the thread, so a ring never hides the arrowhead
   m.scale.setScalar(0.014);
   tieGroup.add(m);
   return m;
 });
-const GRAB = new THREE.Color('#ffc02a');
-const HOLD = new THREE.Color('#fff6e2');
 /** metres per css pixel at a point, in the main view: the rings never get too small to spot */
 const perPixel = (p: THREE.Vector3) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(tieGroup.localToWorld(tmpV.copy(p)))) / window.innerHeight;
 const tmpV = new THREE.Vector3();
@@ -357,10 +363,9 @@ function placeMarker(m: THREE.Sprite, at: THREE.Vector3 | null, active: boolean,
   if (!at) return;
   if (mat.opacity < 0.05) m.position.copy(at);
   else m.position.lerp(at, Math.min(1, dt * 14));
-  mat.color.copy(active ? GRAB : HOLD);
   if (active && !calm.matches) mat.rotation = clock * -0.7;
   const px = perPixel(m.position);
-  m.scale.setScalar(active ? Math.max(0.0095, 38 * px) : Math.max(0.0075, 30 * px));
+  m.scale.setScalar(active ? Math.max(0.0095, 34 * px) : Math.max(0.007, 25 * px));
 }
 
 // ---------- cameras ----------
@@ -374,9 +379,11 @@ let mirrorZoom = 0;
 /** share of the window's width that is free for the picture (the dock sits beside it in short, wide windows) */
 let freeW = 1;
 const fitHalfWidth = () => (def.kind === 'bow' ? 0.115 : 0.09);
+/** beside a card the picture is close in, on the knot itself; what runs past it is only shirt */
+const closeUp = () => (sideCard.matches ? (def.kind === 'bow' ? 0.68 : 0.66) : 1);
 function fitPovFov() {
   const dist = eye.distanceTo(program.knotCenter);
-  const tanH = fitHalfWidth() / dist;
+  const tanH = (fitHalfWidth() * closeUp()) / dist;
   // vertical fov whose horizontal extent covers the knot; the free area is what is actually visible
   const v = (2 * Math.atan(tanH / (camera.aspect * freeW)) * 180) / Math.PI;
   return Math.max(50, Math.min(120, v)); // portrait phones need a tall vertical fov for a modest horizontal one
@@ -408,30 +415,38 @@ function setView(v: typeof view) {
   controls.enabled = v === 'orbit';
   syncPip();
   frameView();
-  head.visible = v !== 'pov';
-  neck.visible = v !== 'pov';
+  head.visible = neck.visible = wall.visible = v !== 'pov';
+  shade.visible = v === 'pov';
   if (v === 'orbit') {
     camera.position.set(0.32, 0.12, 0.6);
     camera.fov = 40;
     controls.target.set(0, -0.08, 0.09);
   }
   camera.updateProjectionMatrix();
+  resew();
+}
+/** the thread is sewn for the place it is seen from */
+function resew() {
+  if (!program) return;
+  const t = sewClock;
+  rebuildGuide(shownStep());
+  sewClock = t;
 }
 
 const HINTS: Record<'pov' | 'mirror' | 'orbit', string> = {
-  pov: 'Your own eyes · drag to look around · scroll or pinch to zoom · C re-centres',
-  mirror: 'Like a bathroom mirror · your left hand appears on the left · scroll or pinch to zoom',
-  orbit: 'Free camera · drag to orbit · right-drag to pan · scroll or pinch to zoom',
+  pov: 'Your own eyes. Drag to look, scroll to zoom.',
+  mirror: 'Your bathroom mirror. Your left hand is on the left. Scroll to zoom.',
+  orbit: 'Walk around it. Drag to turn, right-drag to move, scroll to zoom.',
 };
 const HINTS_SHORT: Record<'pov' | 'mirror' | 'orbit', string> = {
-  pov: 'Your own eyes · drag to look · pinch to zoom',
-  mirror: 'Mirror · your left hand is on the left',
-  orbit: 'Free camera · drag to orbit · pinch to zoom',
+  pov: 'Drag to look, pinch to zoom.',
+  mirror: 'Your left hand is on the left.',
+  orbit: 'Drag to turn, pinch to zoom.',
 };
 let hintTimer = 0;
 function showHint() {
   const h = document.getElementById('hint')!;
-  h.textContent = window.innerWidth <= 700 ? HINTS_SHORT[view] : HINTS[view];
+  h.textContent = window.innerWidth <= 700 || matchMedia('(pointer: coarse)').matches ? HINTS_SHORT[view] : HINTS[view];
   h.classList.remove('gone');
   clearTimeout(hintTimer);
   hintTimer = window.setTimeout(() => h.classList.add('gone'), 5000);
@@ -575,9 +590,10 @@ let announced = '';
 function renderUI(shown = shownStep()) {
   const s = program.steps[shown];
   const last = program.steps.length - 1;
-  $('step-num').textContent = `${shown + 1} / ${program.steps.length}`;
-  $('step-num').setAttribute('aria-label', `Step ${shown + 1} of ${program.steps.length}`);
+  $('step-num').textContent = `Move ${shown + 1} of ${program.steps.length}`;
+  $('step-done').textContent = shown === last && !anim ? 'There. That sits nicely.' : '';
   document.body.classList.toggle('notation', showNotation);
+  if ($('step-title').textContent !== s.title) document.querySelector('.words')!.scrollTop = 0;
   $('step-title').textContent = s.title;
   $('step-text').innerHTML = s.text;
   $('step-tip').textContent = s.tip ?? '';
@@ -604,6 +620,7 @@ function renderUI(shown = shownStep()) {
     tl.innerHTML = '';
     program.steps.forEach((_, i) => {
       const b = document.createElement('button');
+      b.append(document.createElement('i')); // the button itself; the buttonhole is always there under it
       b.onclick = () => { playing = false; goTo(i); };
       tl.appendChild(b);
     });
@@ -618,12 +635,12 @@ function renderUI(shown = shownStep()) {
   });
   const play = $('btn-play');
   const moving = !!anim && !paused;
-  play.textContent = playing || moving ? '❚❚' : '▶';
+  play.querySelector('use')!.setAttribute('href', playing || moving ? '#i-pause' : '#i-play');
   play.setAttribute('aria-label', playing || moving ? 'Pause' : paused ? 'Resume' : shown === last ? 'Play all steps from the start' : 'Play the remaining steps');
   play.title = `${play.getAttribute('aria-label')} (space)`;
   ($('btn-prev') as HTMLButtonElement).disabled = shown === 0;
   const nextBtn = $('btn-next');
-  nextBtn.textContent = shown === last ? '↺  Start over' : 'Next  ›';
+  nextBtn.textContent = shown === last ? 'Start over' : 'Next move';
   nextBtn.title = shown === last ? 'Back to the start (R)' : 'Next move (→)';
   ($('btn-replay') as HTMLButtonElement).disabled = shown === 0;
   const say = `Step ${shown + 1} of ${program.steps.length}: ${s.title}. ${s.text.replace(/<[^>]+>/g, '')}`;
@@ -681,7 +698,9 @@ $<HTMLInputElement>('opt-speed').oninput = (e) => (speed = parseFloat((e.target 
 const sw = $('swatches');
 for (const f of FABRICS) {
   const b = document.createElement('button');
-  b.style.background = f.swatch;
+  const cloth = document.createElement('i');
+  cloth.style.background = f.swatch;
+  b.append(cloth);
   b.title = f.name;
   b.setAttribute('aria-label', f.name);
   b.setAttribute('aria-pressed', String(f === fabric));
@@ -726,23 +745,25 @@ window.addEventListener('keydown', (e) => {
  * the card grows and shrinks a little with its text and the picture should not jump when it does.
  */
 let viewDx = 0, viewDy = 0, viewDxTarget = 0, viewDyTarget = 0;
-const sideDock = matchMedia('(max-height: 560px) and (min-width: 700px)');
+/** the card stands at the right (desktop, or a phone on its side) instead of under the picture */
+const sideCard = matchMedia('(min-width: 961px), (max-height: 560px) and (min-width: 600px)');
 function frameView(snap = false) {
   const w = window.innerWidth, h = window.innerHeight;
   const box = (id: string) => document.getElementById(id)!.getBoundingClientRect(); // all zeros when not displayed
-  const dock = box('dock');
+  const card = box('stepcard'), band = box('timeline'), mirror = box('pip');
   viewDxTarget = viewDyTarget = 0;
   freeW = 1;
-  if (dock.height && sideDock.matches) {
-    // a short, wide window (a phone on its side): the dock stands at the right, the picture gets the rest
-    freeW = dock.left / w;
-    viewDxTarget = dock.left / 2 - w / 2;
-  } else if (dock.height) {
-    const y0 = w <= 700 ? box('knot-btn').bottom : 0;
-    viewDyTarget = (y0 + dock.top) / 2 - h / 2;
-    // From your own eyes the work is all at the collar and below it is only shirt, so where there is
-    // height to spare the knot is left lower, close to the words, instead of centred in the free space.
-    if (view === 'pov' && w > 700) viewDyTarget *= 1 - 0.5 * Math.max(0, Math.min(1, (h - 700) / 160));
+  if (card.height && sideCard.matches) {
+    // the picture gets the room between the oval mirror and the card, above the button band
+    const x0 = mirror.width ? mirror.right * 0.9 : 0;
+    const tape = box('cam-tools');
+    const x1 = tape.width && tape.left < card.left ? tape.left : card.left; // on a phone's side the tape is on this side too
+    freeW = (x1 - x0) / w;
+    viewDxTarget = (x0 + x1) / 2 - w / 2;
+    viewDyTarget = band.top / 2 - h / 2 + (view === 'pov' ? 0.02 * h : 0);
+  } else if (card.height) {
+    const y0 = box('knot-btn').bottom;
+    viewDyTarget = (y0 + card.top) / 2 - h / 2;
   }
   if (snap) { viewDx = viewDxTarget; viewDy = viewDyTarget; applyViewOffset(); }
 }
@@ -757,9 +778,11 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   frameView(true);
+  resew();
 }
 window.addEventListener('resize', resize);
 resize();
+document.fonts.ready.then(() => frameView()); // the card changes height when its own type arrives
 
 // ---------- the second view ----------
 // Beside the instructions sits the view you are *not* in: the mirror while you tie from your own
@@ -794,7 +817,7 @@ pipEl.onclick = () => setView(pipShows());
 function syncPip() {
   pipEl.hidden = !showPip;
   const pov = pipShows() === 'pov';
-  pipEl.firstElementChild!.textContent = pov ? 'Your view' : 'Mirror';
+  pipEl.firstElementChild!.textContent = pov ? 'Your own eyes' : 'In the mirror';
   pipEl.title = pov ? 'Through your own eyes · click to switch to it (1)' : 'How it looks in the mirror · click to switch to it (2)';
   pipEl.setAttribute('aria-label', pov ? 'Your own view: switch to it' : 'Mirror view: switch to it');
 }
@@ -805,9 +828,10 @@ function renderPip() {
   const w = r.width - 2 * b, h = r.height - 2 * b;
   if (w < 8 || h < 8) return;
   const pov = pipShows() === 'pov';
-  const shown: [THREE.Object3D, boolean][] = [head, neck, guide, ...grabMarkers].map((o) => [o, o.visible]);
+  const shown: [THREE.Object3D, boolean][] = [head, neck, wall, shade, guide, ...grabMarkers].map((o) => [o, o.visible]);
   const sx = world.scale.x;
-  head.visible = neck.visible = !pov;
+  head.visible = neck.visible = wall.visible = !pov;
+  shade.visible = pov;
   pipCam.aspect = w / h;
   if (pov) {
     world.scale.x = 1;
@@ -863,7 +887,10 @@ const startKnot = KNOTS.find((k) => k.id === params.get('knot')) ?? KNOTS[0];
 setView((params.get('view') as typeof view) ?? 'pov');
 loadKnot(startKnot);
 if (params.get('step')) goTo(parseInt(params.get('step')!, 10), false);
-if (params.get('ui') === '0') document.querySelectorAll<HTMLElement>('aside,#dock,#settings,#hint,#knot-btn,#cam-tools').forEach((e) => (e.style.display = 'none'));
+if (params.get('ui') === '0') {
+  document.querySelectorAll<HTMLElement>('aside,#dock,#settings,#hint,#knot-btn,#cam-tools').forEach((e) => (e.style.display = 'none'));
+  document.documentElement.style.setProperty('--band', '0px');
+}
 resize();
 if (params.get('cam')) {
   const [x, y, z] = params.get('cam')!.split(',').map(Number);

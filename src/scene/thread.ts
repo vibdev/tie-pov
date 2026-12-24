@@ -14,7 +14,7 @@ const VERT = /* glsl */ `
 attribute vec3 iPos; attribute vec3 iDir;
 attribute vec4 iInfo; // half length, order along the path 0..1, kind (0 over, 1 under, 2/3 arrowhead), pitch
 uniform float uH, uSewn, uEdge;
-varying vec3 vN; varying float vAlong; varying float vOrder;
+varying vec3 vN; varying float vAlong; varying float vOrder; varying float vFront;
 void main() {
   float kind = iInfo.z;
   float grow = clamp((uSewn * 1.12 - iInfo.y) / 0.12, 0.0, 1.0);
@@ -22,7 +22,7 @@ void main() {
   vec4 c = modelViewMatrix * vec4(iPos, 1.0);
   vec3 d = normalize(mat3(modelViewMatrix) * iDir);
   float m = -c.z * 2.0 / (projectionMatrix[1][1] * uH); // metres per css pixel, here
-  float r = kind < 0.5 ? max(0.00085, 3.3 * m) : kind < 1.5 ? max(0.00075, 2.9 * m) : max(0.00095, 3.6 * m);
+  float r = kind < 0.5 ? max(0.00085, 2.8 * m) : kind < 1.5 ? max(0.0007, 2.15 * m) : max(0.00095, 3.1 * m);
   float h = iInfo.x;
   if (kind > 1.5) { // the arrowhead lies flat to the viewer, pointing the way the thread ran
     vec2 p = d.xy; float l = length(p);
@@ -32,7 +32,7 @@ void main() {
     h = max(0.0036, 8.0 * m);
     d = vec3(q, 0.0);
     c.xyz += d * h;
-  } else h = max(r * 0.3, min(h, iInfo.w * 0.5 - r * 1.55 / max(0.45, length(d.xy)))); // thicker thread, but the gaps stay open
+  } else h = max(r * 0.3, min(h, iInfo.w * 0.5 - r * 1.55 / max(0.25, length(cross(d, normalize(c.xyz)))))); // thicker thread, but the gaps stay open
   r = r * pop + uEdge * max(0.0002, 1.2 * m) * grow;
   vec3 v = normalize(-c.xyz);
   vec3 x = cross(d, v);
@@ -44,16 +44,18 @@ void main() {
   vec3 p = c.xyz + d * (mid * h * grow) + n * r;
   if (uEdge > 0.0) p.y -= 1.1 * m; // the dark edge sits a touch low, like a shadow
   gl_Position = projectionMatrix * vec4(p, 1.0);
-  vec4 near = projectionMatrix * vec4(p + v * min(0.06, -c.z * 0.6), 1.0);
+  vec4 near = projectionMatrix * vec4(p + v * min(0.185, -c.z * 0.75), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   if (grow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vFront = dot(n, v);
   vN = n; vAlong = mid * h / r + cap.y; vOrder = iInfo.y;
 }`;
 
 const FRAG = /* glsl */ `
 uniform float uEdge, uHand;
-varying vec3 vN; varying float vAlong; varying float vOrder;
+varying vec3 vN; varying float vAlong; varying float vOrder; varying float vFront;
 void main() {
+  if (vFront < 0.0) discard; // culled here, not by winding: the mirror turns every triangle round
   if (uEdge > 0.0) { gl_FragColor = vec4(0.17, 0.05, 0.02, 0.82); }
   else {
     vec3 n = normalize(vN);
@@ -68,6 +70,7 @@ void main() {
   }
 }`;
 
+/** metres from one stitch to the next, unless that is too tight to read on this screen */
 const LONG = 0.0102, SHORT = 0.0054;
 
 export class Thread {
@@ -85,7 +88,7 @@ export class Thread {
     this.geo.instanceCount = 0;
     const mat = (edge: number) => new THREE.ShaderMaterial({
       uniforms: { uH: this.uH, uSewn: this.uSewn, uHand: this.uHand, uEdge: { value: edge } },
-      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, toneMapped: false,
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     });
     for (const [edge, order] of [[1, 10], [0, 11]]) {
       const m = new THREE.Mesh(this.geo, mat(edge));
@@ -105,8 +108,10 @@ export class Thread {
   /**
    * @param from,to the stretch of the path to sew
    * @param width   width of the tie at an arc length of the path
+   * @param px      metres per css pixel, about where the path is
+   * @param eye     where it is seen from
    */
-  sew(path: DensePath, from: number, to: number, width: (s: number) => number) {
+  sew(path: DensePath, from: number, to: number, width: (s: number) => number, px: number, eye: THREE.Vector3) {
     const n = Math.max(8, Math.ceil((to - from) / 0.0015));
     const P = Array.from({ length: n + 1 }, () => new THREE.Vector3()), S = new THREE.Vector3();
     for (let i = 0; i <= n; i++) path.sample(from + ((to - from) * i) / n, P[i], S);
@@ -123,7 +128,7 @@ export class Thread {
       return over.some((o) => {
         d.subVectors(o.p, p);
         const depth = d.dot(out);
-        return depth > 0.0025 && depth < 0.05 && d.addScaledVector(out, -depth).length() < Math.max(0.006, o.w * 0.95);
+        return depth > 0.0012 && depth < 0.05 && d.addScaledVector(out, -depth).length() < Math.max(0.006, o.w * 0.95);
       });
     });
     // no stray stitches: a stretch shorter than 8 mm takes after its neighbours
@@ -143,15 +148,26 @@ export class Thread {
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const at = (s: number, v: THREE.Vector3) => { const f = Math.min(n, Math.max(0, s / ds)), i = Math.min(n - 1, Math.floor(f)); return v.lerpVectors(P[i], P[i + 1], f - i); };
     const total = to - from;
+    const long = Math.max(LONG, 24 * px), short = Math.max(SHORT, 16 * px);
     for (let i = 0; i <= n;) {
       let j = i;
       while (j < n && under[j + 1] === under[i]) j++;
       const s0 = i * ds, s1 = Math.min(total, (j + 1) * ds);
       const hidden = under[i];
-      const k = Math.max(1, Math.round((s1 - s0) / (hidden ? SHORT : LONG)));
-      const pitch = (s1 - s0) / k, half = hidden ? pitch * 0.12 : pitch * 0.3;
+      // Even stitches as you see them: where the path runs away from the eye they are sewn longer.
+      const seen = [0];
+      for (let q = i; q < Math.min(j + 1, n); q++) {
+        a.subVectors(P[q + 1], P[q]); c.subVectors(P[q], eye).normalize();
+        const l = a.length();
+        seen.push(seen[seen.length - 1] + l * Math.max(0.28, Math.sqrt(Math.max(0, 1 - (a.dot(c) / (l || 1)) ** 2))));
+      }
+      const look = seen[seen.length - 1];
+      const arc = (v: number) => { let q = 0; while (q < seen.length - 2 && seen[q + 1] < v) q++; return s0 + (q + (v - seen[q]) / (seen[q + 1] - seen[q] || 1)) * ds; };
+      const k = Math.max(1, Math.round(look / (hidden ? short : long)));
       for (let q = 0; q < k; q++) {
-        const s = s0 + (q + 0.5) * pitch;
+        const sa = arc((q * look) / k), sb = arc(((q + 1) * look) / k);
+        const pitch = Math.max(0.001, Math.min(s1, sb) - sa), half = hidden ? pitch * 0.12 : pitch * 0.3;
+        const s = sa + pitch / 2;
         at(s, c); at(s - pitch * 0.3, a); at(s + pitch * 0.3, b);
         b.sub(a).normalize();
         pos.push(c.x, c.y, c.z); dir.push(b.x, b.y, b.z); info.push(half, s / total, hidden ? 1 : 0, pitch);

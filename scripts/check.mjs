@@ -1,10 +1,11 @@
 // behavioural checks of the core interactions: node scripts/check.mjs
 import { chromium } from 'playwright';
+const PORT = process.env.PORT ?? 5199;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('http://localhost:5199/#knot=four-in-hand');
+await page.goto(`http://localhost:${PORT}/#knot=four-in-hand`);
 await page.waitForTimeout(1500);
 const st = () => page.evaluate(() => ({ step: tie.step, anim: tie.anim && { to: tie.anim.to, t: +tie.anim.t.toFixed(3), wait: +tie.anim.wait.toFixed(2) }, paused: tie.paused, num: document.getElementById('step-num').textContent, play: document.getElementById('btn-play').getAttribute('aria-label') }));
 let ok = true;
@@ -109,7 +110,7 @@ await page.waitForTimeout(200);
 const sw1 = await page.evaluate(() => ({ label: document.querySelector('#pip span').textContent, cls: document.body.className }));
 await page.click('#pip');
 expect('settings closes on outside click', sw0.open === false, sw0);
-expect('second view swaps with the main view', sw0.label === 'Mirror' && /view-pov/.test(sw0.cls) && sw1.label === 'Your view' && /view-mirror/.test(sw1.cls), { sw0, sw1 });
+expect('second view swaps with the main view', sw0.label === 'In the mirror' && /view-pov/.test(sw0.cls) && sw1.label === 'Your own eyes' && /view-mirror/.test(sw1.cls), { sw0, sw1 });
 await idle();
 
 // 10. on the last step the main button starts over
@@ -137,7 +138,7 @@ const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
 let worst = 1, where = '';
 for (const [knot, steps] of [['bow-tie', [2, 4, 6, 7, 8]], ['windsor', [9]]]) {
   for (const n of steps) {
-    await m.goto(`http://localhost:5199/?r=${knot}${n}#knot=${knot}&step=${n}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await m.goto(`http://localhost:${PORT}/?r=${knot}${n}#knot=${knot}&step=${n}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await m.waitForFunction(() => window.tie, null, { timeout: 60000 });
     await m.waitForTimeout(2500); // the camera eases to its framing
     const f = await m.evaluate(() => tie.onScreen());

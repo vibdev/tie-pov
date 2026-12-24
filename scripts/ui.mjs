@@ -1,5 +1,6 @@
 // layout stills of the interface: node scripts/ui.mjs [outdir]
 import { chromium } from 'playwright';
+const PORT = process.env.PORT ?? 5199;
 const out = process.argv[2] ?? 'looks-preview';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const shots = [
@@ -14,7 +15,7 @@ const shots = [
 for (const [name, w, h, hash, fn] of shots) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => console.log(name, 'pageerror', e.message));
-  await page.goto(`http://localhost:5199/?s=${name}#${hash}`);
+  await page.goto(`http://localhost:${PORT}/?s=${name}#${hash}`);
   await page.waitForTimeout(2500);
   if (fn) { await page.evaluate(fn); await page.waitForTimeout(800); }
   await page.screenshot({ path: `${out}/ui-${name}.png` });

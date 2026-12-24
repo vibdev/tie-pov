@@ -71,7 +71,7 @@ export function weaveMaterial(color: string, opts: { cell?: number; crease?: num
               if (w < 0.01) continue;
               float c = cell * exp2(a + float(i));
               float h0 = weaveH(vCloth / c);
-              dH += w * c * 0.105 * vec2(weaveH((vCloth + dx) / c) - h0, weaveH((vCloth + dy) / c) - h0);
+              dH += w * c * 0.15 * vec2(weaveH((vCloth + dx) / c) - h0, weaveH((vCloth + dy) / c) - h0);
               hh += w * h0;
             }
           }
@@ -79,7 +79,7 @@ export function weaveMaterial(color: string, opts: { cell?: number; crease?: num
           float c0 = creaseH(vCloth);
           dH += ${crease.toFixed(5)} * vec2(creaseH(vCloth + dx) - c0, creaseH(vCloth + dy) - c0);
           normal = clothTilt(-vViewPosition, normal, dH, faceDirection);
-          diffuseColor.rgb *= mix(0.965, 0.9 + 0.13 * hh, show);
+          diffuseColor.rgb *= mix(0.94, 0.84 + 0.2 * hh, show);
         }`,
       );
   };

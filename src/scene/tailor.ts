@@ -127,8 +127,8 @@ export function buildTailoredBody() {
   const body = new THREE.Group();
   const seams = new Seams();
   const THREAD = '#b08f58';
-  const cotton = weaveMaterial('#fdf7ea');
-  const collarCotton = weaveMaterial('#fffaf0', { cell: 0.001, crease: 0.0004 });
+  const cotton = weaveMaterial('#f6eedd');
+  const collarCotton = weaveMaterial('#f8f1e2', { cell: 0.001, crease: 0.0004 });
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = cast;
@@ -178,6 +178,10 @@ export function buildTailoredBody() {
   const bGeo = new THREE.LatheGeometry(prof, 28);
   bGeo.rotateX(Math.PI / 2);
   const pearl = new THREE.MeshStandardMaterial({ color: '#f6efe0', roughness: 0.22, side: THREE.DoubleSide });
+  const crossStitch = (p: THREE.Vector3, q: THREE.Quaternion) => {
+    const n = v3(0, 0, 1).applyQuaternion(q);
+    for (const s of [1, -1]) seams.run([-1, 1].map((k) => ({ p: v3(k * 0.0015, k * s * 0.0015, 0.00115).applyQuaternion(q).add(p), n })), '#c8402c', 0.0042, 0.0038, 0.0004);
+  };
   for (let y = -0.1; y > -0.6; y -= 0.095) {
     const n = frontN(0, y), p = front(0, y, 0.0014);
     const b = new THREE.Mesh(bGeo, pearl);
@@ -185,10 +189,7 @@ export function buildTailoredBody() {
     b.quaternion.setFromUnitVectors(v3(0, 0, 1), n);
     b.castShadow = b.receiveShadow = true;
     body.add(b);
-    for (const s of [1, -1]) {
-      const at = [-1, 1].map((k) => ({ p: v3(k * 0.0015, k * s * 0.0015, 0.00115).applyQuaternion(b.quaternion).add(p), n }));
-      seams.run(at, '#c8402c', 0.0042, 0.0038, 0.0004);
-    }
+    crossStitch(p, b.quaternion);
   }
 
   // ---- breast pocket
@@ -225,13 +226,34 @@ export function buildTailoredBody() {
   const neck = add(new THREE.CylinderGeometry(0.057, 0.06, 0.1, 40, 1, true), skinMaterial, false);
   neck.position.set(0, 0.03, -0.002);
   neck.name = 'neck';
+  // from your own eyes there is no neck to see, only the shadow under your chin
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(0.0655, 48), new THREE.MeshBasicMaterial({
+    map: canvasTexture(128, 128, (g) => {
+      const r = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+      r.addColorStop(0, '#a9805f'); r.addColorStop(0.7, '#8f6a4d'); r.addColorStop(1, '#5d432f');
+      g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    }),
+  }));
+  shade.rotation.x = -Math.PI / 2;
+  shade.position.y = 0.024;
+  shade.name = 'shade';
+  body.add(shade);
 
   // ---- collar: the stand round the neck, and the folded leaf with real thickness
   const stand: Surface = (u, v) => {
-    const t = mix(0.13, Math.PI * 2 - 0.13, u), r = mix(0.0665, 0.0685, v);
+    const t = mix(-0.16, Math.PI * 2 - 0.1, u), r = mix(0.0665, 0.0685, v);
     return v3(Math.sin(t) * r, mix(0.034, -0.01, v), Math.cos(t) * r);
   };
-  add(clothGrid(stand, 64, 4), collarCotton);
+  add(clothGrid(stand, 72, 4), collarCotton);
+  {
+    // buttoned at the throat, as it is under a tie
+    const t = -0.02, p = v3(Math.sin(t) * 0.0677, 0.012, Math.cos(t) * 0.0677), b = new THREE.Mesh(bGeo, pearl);
+    b.position.copy(p);
+    b.rotation.y = t;
+    crossStitch(p, b.quaternion);
+    b.castShadow = b.receiveShadow = true;
+    body.add(b);
+  }
   for (const s of [1, -1]) {
     const f = collarWing(s);
     const TH = 0.0015;
@@ -334,6 +356,7 @@ export function paintedWall() {
   });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: t }));
   wall.position.set(0, 0.05, -1.0);
+  wall.name = 'wall';
   return wall;
 }
 

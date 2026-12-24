@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>How to Tie a Tie: 3D Step-by-Step From Your Own Point of View | necktie.fit</title>
     <meta name="description" content="Learn how to tie a tie with an interactive 3D guide that shows each move through your own eyes, with a mirror view beside it. Four-in-Hand, Half Windsor, Full Windsor, Pratt, bow tie and more. Free, no sign-up." />
     <link rel="canonical" href="https://necktie.fit/" />
-    <meta name="theme-color" content="#1c1a18" />
+    <meta name="theme-color" content="#b79b70" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="necktie.fit" />
     <meta property="og:url" content="https://necktie.fit/" />
@@ -30,31 +30,42 @@
       }
     </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👔</text></svg>" />
+    <link rel="preload" href="/fonts/jost.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bodoni-moda-italic.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      /* both are under the SIL Open Font License; see public/fonts */
+      @font-face { font-family: 'Jost'; src: url('/fonts/jost.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+      @font-face { font-family: 'Bodoni Moda'; src: url('/fonts/bodoni-moda-italic.woff2') format('woff2'); font-weight: 400 900; font-style: italic; font-display: swap; }
       /* shown before any script or stylesheet arrives; everything else stays hidden until the scene has drawn */
-      html, body { margin: 0; height: 100%; background: #1c1a18; }
+      html, body { margin: 0; height: 100%; background: #f1e6cd; }
       body:not(.ready) > :not(#loader) { visibility: hidden; }
-      #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(60% 50% at 50% 45%, #2b2622, #1c1a18); color: #f3eee6; transition: opacity 0.6s ease 0.1s, visibility 0s linear 0.8s; }
+      #loader {
+        position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; color: #33261a;
+        background: repeating-linear-gradient(0deg, rgba(120, 90, 40, 0.08) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 1px, transparent 1px 3px), #f4e9d2;
+        transition: opacity 0.6s ease 0.1s, visibility 0s linear 0.8s;
+      }
+      #loader::before { content: ''; position: absolute; inset: 14px; border: 2px dashed #c4ab7d; pointer-events: none; }
       body.ready #loader { opacity: 0; visibility: hidden; pointer-events: none; }
-      #loader svg { overflow: visible; transform-origin: 50% 6%; animation: sway 2.4s ease-in-out infinite alternate; }
-      #loader .tie { fill: rgba(207, 74, 65, 0.16); stroke: #cf4a41; stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 420; stroke-dashoffset: 420; animation: draw 1.6s ease-out forwards; }
-      #loader .dimple { stroke: #cf4a41; stroke-width: 2; stroke-linecap: round; opacity: 0.6; fill: none; }
-      #loader .word { font: 700 30px 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: -0.01em; }
-      #loader .word span { color: #f2c14e; margin-left: 5px; font: 800 13px ui-sans-serif, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.2em; vertical-align: 7px; }
-      #loader .note { font: 13px ui-sans-serif, -apple-system, 'Segoe UI', sans-serif; color: #b3aa9c; }
-      @keyframes draw { to { stroke-dashoffset: 0; } }
-      @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
-      @media (prefers-reduced-motion: reduce) { #loader svg { animation: none; } #loader .tie { animation: none; stroke-dashoffset: 0; } }
+      #loader .cloth { fill: #d8412c; }
+      #loader .fold { fill: #b52f1d; }
+      #loader .stitch { fill: none; stroke: #ffc22e; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 5 5.4; }
+      #loader .sew { fill: none; stroke: #fff; stroke-width: 9; stroke-dasharray: 1; stroke-dashoffset: 1; animation: sew 2.6s cubic-bezier(0.4, 0, 0.4, 1) infinite; }
+      #loader .word { font: italic 600 40px/1 'Bodoni Moda', Didot, 'Bodoni 72', Georgia, serif; font-optical-sizing: none; font-variation-settings: 'opsz' 11; margin-top: 20px; }
+      #loader .note { font: 500 18px/1.4 Jost, Futura, 'Century Gothic', sans-serif; color: #6b5238; margin-top: 8px; }
+      @keyframes sew { 70%, 100% { stroke-dashoffset: 0; } }
+      @media (prefers-reduced-motion: reduce) { #loader .sew { animation: none; stroke-dashoffset: 0; } }
     </style>
   </head>
   <body>
     <div id="loader" aria-hidden="true">
-      <svg viewBox="0 0 80 150" width="72" height="135">
-        <path class="tie" d="M28 8 L52 8 L47 30 L33 30 Z M33 30 L47 30 L58 112 L40 140 L22 112 Z" />
-        <path class="dimple" d="M40 32 L40 52" />
+      <svg viewBox="0 0 80 150" width="84" height="158">
+        <path class="cloth" d="M26 6 L54 6 L48 32 L62 114 L40 146 L18 114 L32 32 Z" />
+        <path class="fold" d="M32 32 L48 32 L49.6 41 L30.4 41 Z" />
+        <mask id="sewn"><path class="sew" pathLength="1" d="M34 40 L25 112 L40 135 L55 112 L46 40" /></mask>
+        <path class="stitch" mask="url(#sewn)" d="M34 40 L25 112 L40 135 L55 112 L46 40" />
       </svg>
-      <div class="word">Tie<span>POV</span></div>
-      <div class="note">pressing the shirt…</div>
+      <div class="word">Tie POV</div>
+      <div class="note">Threading the needle…</div>
     </div>
     <!-- the app is a canvas; this says in words what it is, for screen readers and search engines -->
     <header class="sr-only">
@@ -63,31 +74,42 @@
       <p>Knots: Four-in-Hand (schoolboy knot), Oriental (simple knot), Kelvin, Nicky, Pratt (Shelby), Half Windsor, Windsor (Full Windsor, Double Windsor), St. Andrew, Plattsburgh, and a self-tie bow tie. Left-handed mode included.</p>
     </header>
     <canvas id="c"></canvas>
-    <div id="vignette"></div>
     <div id="mirror-frame"></div>
 
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+      <symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1" /><path d="M19.5 3.5v4.2h-4.2" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3.4" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9" /><circle cx="15.5" cy="7" r="2.4" /><circle cx="8.5" cy="17" r="2.4" /></symbol>
+      <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="i-centre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" /><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></symbol>
+    </svg>
+
+    <!-- a swing tag: which knot, and the way to choose another -->
     <button id="knot-btn" aria-expanded="false" aria-controls="knots" title="Choose a knot (K)">
-      <span class="lbl">Knot</span><span id="knot-btn-name"></span><span class="chev">▾</span>
+      <span class="lbl">Knot</span><span class="nm"><span id="knot-btn-name"></span><svg class="ic chev" aria-hidden="true"><use href="#i-down" /></svg></span>
     </button>
 
     <aside id="knots" hidden>
-      <div class="panel-title">Knots</div>
+      <div class="panel-title">Choose a knot</div>
       <ul id="knot-list"></ul>
     </aside>
 
     <details id="settings">
-      <summary title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>
-      </summary>
+      <summary title="Settings" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#i-settings" /></svg></summary>
       <div id="settings-panel">
+        <div class="panel-title">View</div>
         <div id="view-switch" class="seg" role="group" aria-label="Camera view">
-          <button data-view="pov" class="on" aria-pressed="true" title="Your own eyes (1)">👀 POV</button>
-          <button data-view="mirror" aria-pressed="false" title="Bathroom mirror (2)">🪞 Mirror</button>
-          <button data-view="orbit" aria-pressed="false" title="Free camera (3)">🌀 Orbit</button>
+          <button data-view="pov" class="on" aria-pressed="true" title="Your own eyes (1)">Your eyes</button>
+          <button data-view="mirror" aria-pressed="false" title="Bathroom mirror (2)">Mirror</button>
+          <button data-view="orbit" aria-pressed="false" title="Free camera (3)">Orbit</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="opt-pip" /><span></span>Second view beside the instructions</label>
+        <label class="toggle"><input type="checkbox" id="opt-pip" /><span></span>Show the second view</label>
         <label class="toggle"><input type="checkbox" id="opt-loop" /><span></span>Repeat each move until I go on</label>
-        <label class="toggle"><input type="checkbox" id="opt-guide" checked /><span></span>Show the move's path</label>
+        <label class="toggle"><input type="checkbox" id="opt-guide" checked /><span></span>Show the move’s path</label>
         <label class="toggle"><input type="checkbox" id="opt-lefty" /><span></span>Left-handed</label>
         <label class="toggle"><input type="checkbox" id="opt-notation" /><span></span>Show knot notation</label>
         <label class="slider">Speed <input type="range" id="opt-speed" min="0.4" max="2" step="0.1" value="1" /></label>
@@ -95,52 +117,53 @@
         <div id="swatches" role="group" aria-label="Tie fabric"></div>
         <div class="panel-title small">Keys</div>
         <dl id="keys">
-          <dt>← →</dt><dd>back / next move</dd>
+          <dt>Left, Right</dt><dd>back, next move</dd>
           <dt>A</dt><dd>show the move again</dd>
-          <dt>Space</dt><dd>play all / pause</dd>
+          <dt>Space</dt><dd>play all, pause</dd>
           <dt>R</dt><dd>start over</dd>
-          <dt>1 2 3</dt><dd>POV / mirror / orbit</dd>
-          <dt>C, + −</dt><dd>re-centre, zoom</dd>
+          <dt>1, 2, 3</dt><dd>your eyes, mirror, orbit</dd>
+          <dt>C, +, −</dt><dd>re-centre, zoom</dd>
           <dt>K</dt><dd>choose a knot</dd>
         </dl>
       </div>
     </details>
 
+    <!-- a length of tape measure: closer, re-centre, further away -->
     <div id="cam-tools" role="group" aria-label="Camera">
-      <button id="btn-center" title="Re-centre on the knot (C)" aria-label="Re-centre camera on the knot">⌖</button>
-      <button id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
-      <button id="btn-zout" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <button id="btn-zin" title="Zoom in (+)" aria-label="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-in" /></svg></button>
+      <button id="btn-center" title="Re-centre on the knot (C)" aria-label="Re-centre camera on the knot"><svg class="ic" aria-hidden="true"><use href="#i-centre" /></svg></button>
+      <button id="btn-zout" title="Zoom out (−)" aria-label="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-out" /></svg></button>
     </div>
 
-    <!-- everything you look at while tying sits together, right under the knot: the other view, the words, the buttons -->
+    <!-- the oval mirror, the woven label with the words, and the button band that keeps your place -->
     <div id="dock">
       <button id="pip" hidden><span></span></button>
       <section id="stepcard">
-        <div class="title-row">
-          <span id="step-num"></span>
-          <h2 id="step-title"></h2>
-        </div>
+        <div class="words" tabindex="-1">
+        <div class="kicker"><span id="step-num"></span><span id="step-done"></span></div>
+        <h2 id="step-title"></h2>
         <div class="seq-row">
           <div id="knot-seq" title="Fink–Mao notation"></div>
           <button id="legend-btn" class="ghost" title="What do these letters mean?" aria-label="What do these letters mean?" aria-expanded="false" aria-controls="legend">?</button>
         </div>
         <div id="legend" hidden>
-          <b>L</b>/<b>R</b> = the wide end goes to your left/right ·
-          <b>C</b> = up through the neck loop ·
-          <b>i</b> = it crosses in front ·
-          <b>o</b> = it crosses behind ·
-          <b>T</b> = tuck it down through the front. Left and right always mean <b>your own</b> left and right, in every view.
+          <b>L</b> or <b>R</b>: the wide end goes to your left or right.
+          <b>C</b>: up through the neck loop.
+          <b>i</b>: it crosses in front.
+          <b>o</b>: it crosses behind.
+          <b>T</b>: tuck it down through the front. Left and right are always <b>your own</b>, in every view.
         </div>
         <p id="step-text"></p>
         <p id="step-tip"></p>
-        <div class="controls">
-          <button id="btn-prev" title="Previous move (←)" aria-label="Previous move">‹</button>
-          <button id="btn-replay" title="Show this move again (A)" aria-label="Show this move again">↻</button>
-          <button id="btn-next" class="primary" title="Next move (→)"></button>
-          <button id="btn-play" title="Play all (space)" aria-label="Play the remaining steps">▶</button>
         </div>
-        <nav id="timeline" aria-label="Steps"></nav>
+        <div class="controls">
+          <button id="btn-prev" class="btn" title="Previous move (←)" aria-label="Previous move"><svg class="ic" aria-hidden="true"><use href="#i-back" /></svg></button>
+          <button id="btn-replay" class="btn" title="Show this move again (A)" aria-label="Show this move again"><svg class="ic" aria-hidden="true"><use href="#i-again" /></svg></button>
+          <button id="btn-next" class="primary" title="Next move (→)"></button>
+          <button id="btn-play" class="btn" title="Play all (space)" aria-label="Play the remaining steps"><svg class="ic" aria-hidden="true"><use href="#i-play" /></svg></button>
+        </div>
       </section>
+      <nav id="timeline" aria-label="Steps"></nav>
     </div>
 
     <div id="hint" aria-hidden="true"></div>

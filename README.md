@@ -31,12 +31,13 @@ Pushing to `main` builds and publishes to GitHub Pages (`.github/workflows/pages
 ## Links
 
 Deep links use the URL hash, e.g. `#knot=windsor&step=3&view=mirror`.
-Experimental looks: `#look=atelier`, `woodblock`, `blueprint`, `riso`, `noir`.
+The app wears "Sewn In": a cotton shirt, ribbed silk and a path sewn in thread. Older experimental looks for the 3D scene: `#look=atelier`, `woodblock`, `blueprint`, `riso`, `noir`.
 
 ## Code
 
 - `src/knots/` knot definitions (Fink–Mao sequences, bow tie)
 - `src/tie/` the tie itself: choreography, rope sim, ribbon mesh, fabric
-- `src/scene/` body and head
+- `src/scene/` the shirt (`tailor.ts`), cloth shader (`cloth.ts`), path thread (`thread.ts`), light and room (`sewn.ts`), head
+- `public/fonts/` Bodoni Moda and Jost, both under the SIL Open Font License
 - `src/looks.ts` alternate art directions
-- `scripts/` Playwright screenshot and behaviour checks (`node scripts/check.mjs` against a dev server on port 5199)
+- `scripts/` Playwright screenshot and behaviour checks (`node scripts/check.mjs` against a dev server on port 5199, or set `PORT`)

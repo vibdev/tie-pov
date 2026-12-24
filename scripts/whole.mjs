@@ -1,11 +1,12 @@
 // usage: node scripts/whole.mjs out.png "<hash>" [framesPerMove] [firstStep] [lastStep] — one row of frames per move
 import { chromium } from 'playwright';
+const PORT = process.env.PORT ?? 5199;
 const [out, hash, n = '7', first = '1', lastStep = '99'] = process.argv.slice(2);
 const SIZE = +(process.env.SIZE ?? 260);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: SIZE, height: SIZE } });
 p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto('http://localhost:5199/#' + hash + '&ui=0&manual=1');
+await p.goto(`http://localhost:${PORT}/#${hash}&ui=0&manual=1`);
 await p.waitForTimeout(1500);
 await p.evaluate(`tie.goTo(${first} - 1, false); tie.tick(1/60, 60)`);
 const shots = [];

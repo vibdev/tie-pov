@@ -117,7 +117,7 @@ export function buildBowTie(lefty: boolean): Program {
       text: `Hang the bow tie around your neck with the end on your <b>${sideName(false)}</b> about 4 cm longer.`,
       move: 'reshape',
       state: st(s0, hA, null, null),
-      tip: 'Adjustable bow ties: set the length to your collar size first.',
+      tip: 'If your bow tie is adjustable, set it to your collar size first.',
     },
     {
       title: 'Cross over',
@@ -127,13 +127,13 @@ export function buildBowTie(lefty: boolean): Program {
     },
     {
       title: 'Up through the neck loop',
-      text: 'Bring the long end <b>up behind</b> and through the neck loop. Snug it — this is the base knot.',
+      text: 'Bring the long end <b>up behind</b> and through the neck loop. Draw it snug. This is the base knot.',
       move: 'lay',
       state: st(s2, hA, 'grip', 'knot'),
     },
     {
       title: 'Long end out of the way',
-      text: `Flip the long end <b>over your ${sideName(false)} shoulder</b> so it's out of the way. The short end is still hanging down.`,
+      text: `Flip the long end <b>over your ${sideName(false)} shoulder</b> so it is out of the way. The short end stays hanging down.`,
       move: 'reshape',
       state: st(s3a, hA, 'grip', 'knot'),
     },
@@ -142,7 +142,7 @@ export function buildBowTie(lefty: boolean): Program {
       text: `Lift the short end and <b>fold it back on itself</b> at its widest point. Hold the fold sideways across your collar, loop out to your <b>${sideName(false)}</b>. This is the front bow loop.`,
       move: 'reshape',
       state: st(s3, 0, foldPt, 'knot'),
-      tip: 'Keep pinching this loop for the rest of the tie — it is your anchor.',
+      tip: 'Keep hold of this loop from here on. Everything else is tied around it.',
     },
     {
       title: 'Drop it over',
@@ -162,7 +162,7 @@ export function buildBowTie(lefty: boolean): Program {
       text: `With a finger, open the <b>gap behind the front loop</b> (just under the centre knot). <b>Push the fold through</b> that gap, out to your <b>${sideName(true)}</b>.`,
       move: 'lay',
       state: st(s5, 0, 'grip', gapPt),
-      tip: 'This is the fiddly bit. Open the gap first, then feed the fold through rather than pulling the tip.',
+      tip: 'This is the fiddly part, so take your time. Open the gap first, then feed the fold through. Do not pull the tip.',
     },
     {
       title: 'Balance it',
