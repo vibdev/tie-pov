@@ -41,6 +41,7 @@ button:disabled { cursor: default; }
   box-shadow: inset 0 0 0 1px #6f4f18, inset 0 0 0 4px #e3bd6c, inset 0 0 0 11px var(--brass), inset 0 0 0 13px #7a5a20, inset 0 6px 26px 8px rgba(50, 30, 8, 0.35);
 }
 body.view-mirror #mirror-frame { opacity: 1; }
+#look-art { margin-bottom: var(--band); } /* the older looks' caption stays clear of the button band */
 
 /* ---------- a shirt button ---------- */
 .btn, #settings > summary {
@@ -66,10 +67,10 @@ body.view-mirror #mirror-frame { opacity: 1; }
 .words { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-color: #b59b68 transparent; scrollbar-width: thin; padding-bottom: 4px; outline: 0; }
 .kicker { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
 #step-num { font-weight: 600; font-size: 17px; letter-spacing: 0.03em; color: var(--red); font-variant-numeric: tabular-nums; }
-#step-done { font: italic 600 20px/1.1 var(--serif); font-optical-sizing: none; font-variation-settings: 'opsz' 11; }
+#step-done { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 20px; line-height: 1.1; font-optical-sizing: none; font-variation-settings: 'opsz' 6; }
 #step-done:empty { display: none; }
 #step-title {
-  font: italic 600 38px/1.08 var(--serif); font-optical-sizing: none; font-variation-settings: 'opsz' 11; letter-spacing: -0.01em;
+  font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 38px; line-height: 1.08; font-optical-sizing: none; font-variation-settings: 'opsz' 6; letter-spacing: -0.01em;
   margin: 5px 0 0; text-wrap: balance;
 }
 #step-text { margin: 11px 0 0; font-size: 20px; line-height: 1.42; text-wrap: pretty; }
@@ -163,7 +164,7 @@ body:not(.notation) .seq-row, body:not(.notation) #legend { display: none !impor
 #knot-btn::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #f1e0ba, #e8d3a6); clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 72%, 0 28%); }
 #knot-btn::after { content: ''; position: absolute; left: 20px; top: 50%; width: 13px; height: 13px; margin-top: -7px; border-radius: 50%; background: #6d532f; box-shadow: 0 0 0 4px #c89a3e, 0 0 0 5px #8a6726; }
 #knot-btn .lbl { display: block; font-size: 16px; line-height: 1.2; color: #5e4929; }
-#knot-btn .nm { display: flex; align-items: center; gap: 8px; font: italic 600 28px/1.1 var(--serif); font-optical-sizing: none; font-variation-settings: 'opsz' 11; white-space: nowrap; }
+#knot-btn .nm { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 28px; line-height: 1.1; font-optical-sizing: none; font-variation-settings: 'opsz' 6; white-space: nowrap; }
 #knot-btn .chev { width: 20px; height: 20px; stroke-width: 2.8; margin-top: 5px; transition: transform 0.25s; }
 #knot-btn[aria-expanded='true'] .chev { transform: rotate(180deg); }
 
@@ -173,7 +174,7 @@ aside#knots, #settings-panel {
   box-shadow: inset 0 1px 0 #fff, 0 2px 3px rgba(60, 35, 10, 0.35), 0 20px 44px rgba(50, 28, 8, 0.45); animation: drop 0.2s ease-out;
 }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
-.panel-title { font: italic 600 22px/1.2 var(--serif); font-optical-sizing: none; font-variation-settings: 'opsz' 11; margin: 0 0 10px; }
+.panel-title { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 22px; line-height: 1.2; font-optical-sizing: none; font-variation-settings: 'opsz' 6; margin: 0 0 10px; }
 .panel-title.small { margin-top: 20px; }
 
 aside#knots { position: fixed; z-index: 6; left: 40px; top: 122px; width: 430px; max-height: calc(100vh - 146px); padding: 20px 16px 16px; }
@@ -189,7 +190,7 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 #knot-list li button.on { background: rgba(255, 194, 46, 0.24); outline: 2px dashed #c4503f; outline-offset: -4px; }
 #knot-list li button:focus-visible { outline: 3px solid #1f4fa8; outline-offset: -3px; }
 #knot-list li button > :not(.thumb) { grid-column: 2 / -1; }
-#knot-list li button > .nm { grid-column: 2; font: italic 600 23px/1.15 var(--serif); font-optical-sizing: none; font-variation-settings: 'opsz' 11; }
+#knot-list li button > .nm { grid-column: 2; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 23px; line-height: 1.15; font-optical-sizing: none; font-variation-settings: 'opsz' 6; }
 #knot-list li button > .sz { grid-column: 3; font-size: 16px; color: var(--ink-2); }
 #knot-list .thumb { grid-column: 1; grid-row: 1 / span 5; align-self: start; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: #d9c69c; border: 3px solid var(--brass); box-shadow: 0 0 0 1px #7a5a20, 0 3px 6px rgba(60, 35, 10, 0.35); }
 #knot-list .thumb:not([src]) { animation: pulse 1.2s ease-in-out infinite alternate; }
