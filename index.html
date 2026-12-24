@@ -101,6 +101,7 @@
     <details id="settings">
       <summary title="Settings" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#i-settings" /></svg></summary>
       <div id="settings-panel">
+        <div>
         <div class="panel-title">View</div>
         <div id="view-switch" class="seg" role="group" aria-label="Camera view">
           <button data-view="pov" class="on" aria-pressed="true" title="Your own eyes (1)">Your eyes</button>
@@ -113,7 +114,9 @@
         <label class="toggle"><input type="checkbox" id="opt-lefty" /><span></span>Left-handed</label>
         <label class="toggle"><input type="checkbox" id="opt-notation" /><span></span>Show knot notation</label>
         <label class="slider">Speed <input type="range" id="opt-speed" min="0.4" max="2" step="0.1" value="1" /></label>
-        <div class="panel-title small">Fabric</div>
+        </div>
+        <div>
+        <div class="panel-title">Fabric</div>
         <div id="swatches" role="group" aria-label="Tie fabric"></div>
         <div class="panel-title small">Keys</div>
         <dl id="keys">
@@ -125,6 +128,7 @@
           <dt>C, +, −</dt><dd>re-centre, zoom</dd>
           <dt>K</dt><dd>choose a knot</dd>
         </dl>
+        </div>
       </div>
     </details>
 

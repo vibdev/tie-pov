@@ -175,7 +175,7 @@ aside#knots, #settings-panel {
 }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
 .panel-title { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 22px; line-height: 1.2; font-optical-sizing: none; font-variation-settings: 'opsz' 6; margin: 0 0 10px; }
-.panel-title.small { margin-top: 20px; }
+.panel-title.small { margin-top: 16px; }
 
 aside#knots { position: fixed; z-index: 6; left: 40px; top: 122px; width: 430px; max-height: calc(100vh - 146px); padding: 20px 16px 16px; }
 aside#knots[hidden] { display: none; }
@@ -206,7 +206,8 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 #settings > summary { list-style: none; margin-left: auto; user-select: none; }
 #settings > summary::-webkit-details-marker { display: none; }
 #settings[open] > summary { background: var(--golden); }
-#settings-panel { position: absolute; right: 0; top: calc(var(--btn) + 14px); width: 364px; padding: 22px 24px 24px; max-height: calc(100vh - 116px); }
+/* two columns, so that it lies over bare floor: the tie and the buttons on the label stay in reach */
+#settings-panel { position: absolute; right: 0; top: calc(var(--btn) + 12px); width: 690px; padding: 16px 24px 18px; max-height: calc(100vh - 116px); display: grid; grid-template-columns: 330px 1fr; gap: 0 32px; }
 #view-switch { display: flex; margin: 0 0 14px; border: 2px solid var(--ink); }
 .seg button { flex: 1; background: transparent; border: 0; font-size: 17px; font-weight: 500; padding: 9px 4px 10px; cursor: pointer; white-space: nowrap; }
 .seg button + button { border-left: 2px solid var(--ink); }
@@ -214,7 +215,7 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 .seg button.on { background: var(--red); color: #fff8ec; }
 .seg button:focus-visible { outline-offset: -5px; outline-color: currentColor; outline-style: dashed; }
 /* a button that slides along its buttonhole */
-.toggle { display: flex; align-items: center; gap: 14px; font-size: 18px; line-height: 1.25; padding: 7px 0; cursor: pointer; user-select: none; }
+.toggle { display: flex; align-items: center; gap: 14px; font-size: 18px; line-height: 1.25; padding: 5px 0; cursor: pointer; user-select: none; }
 .toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .toggle span { flex: none; width: 52px; height: 26px; position: relative; display: grid; place-items: center; }
 .toggle span::before { content: ''; width: 40px; height: 6px; border-radius: 4px; background: #5f4c35; box-shadow: 0 0 0 4px #e0cda4, 0 0 0 5px #a98f5c; transition: background 0.2s; }
@@ -302,7 +303,8 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   #knot-btn::after { left: 17px; }
   #knot-btn .nm { font-size: 24px; }
   #settings { top: 16px; }
-  #settings-panel { width: min(364px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); padding: 18px 20px; }
+  #settings-panel { width: min(364px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); padding: 18px 20px; grid-template-columns: 1fr; gap: 18px; }
+  .toggle { padding: 7px 0; }
   aside#knots { left: 10px; right: 10px; top: 92px; width: auto; max-width: 480px; max-height: calc(100dvh - 104px); padding: 16px 10px 10px; }
   #knot-list li button { grid-template-columns: 74px 1fr auto; gap: 1px 12px; padding: 12px 8px; }
   #knot-list .thumb { width: 74px; height: 74px; }

@@ -899,6 +899,9 @@ if (params.get('ui') === '0') {
   document.documentElement.style.setProperty('--band', '0px');
 }
 resize();
+if (view !== 'orbit') camera.fov = view === 'pov' ? povFov() : 34; // open already framed, instead of drifting into place
+applyViewOffset();
+resew();
 if (params.get('cam')) {
   const [x, y, z] = params.get('cam')!.split(',').map(Number);
   setView('orbit');
