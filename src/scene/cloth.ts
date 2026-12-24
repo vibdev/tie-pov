@@ -48,9 +48,9 @@ vec2 creaseG(vec2 q) { // the slope of a few long, wandering creases
 }`;
 
 /** woven cotton. Geometry must carry a \`cloth\` attribute: position on the cloth, in metres. */
-export function weaveMaterial(color: string, opts: { cell?: number; crease?: number; roughness?: number } = {}) {
-  const { cell = 0.0013, crease = 0.0008, roughness = 0.88 } = opts;
-  const m = new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide });
+export function weaveMaterial(color: string, opts: { cell?: number; crease?: number } = {}) {
+  const { cell = 0.0013, crease = 0.0008 } = opts;
+  const m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); // cotton is matte: no shine to pay for
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 cloth; varying vec2 vCloth;')
@@ -123,7 +123,7 @@ export class Seams {
   build() {
     // a rounded little thread: a squashed sphere, radius 1
     const g = new THREE.SphereGeometry(1, 6, 5);
-    const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }), this.at.length);
+    const mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#ffffff' }), this.at.length);
     this.at.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, this.tint[i]); });
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;

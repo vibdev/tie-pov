@@ -10,8 +10,14 @@ export function dressSewn(c: {
   c.renderer.toneMappingExposure = 0.86;
   c.scene.background = new THREE.Color('#c9b28c');
   c.scene.fog = null;
-  c.scene.environmentIntensity = 0.3;
-  c.hemi.intensity = 0.72; c.hemi.color.set('#e9eefc'); c.hemi.groundColor.set('#b79a78');
+  // Reflections only where there is something to reflect: silk, brass, leather, buttons.
+  const room = c.scene.environment;
+  c.scene.environment = null;
+  c.scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m?.isMeshStandardMaterial && m !== c.skin) { m.envMap = room; m.envMapIntensity = 0.2; }
+  });
+  c.hemi.intensity = 2.0; c.hemi.color.set('#e9eefc'); c.hemi.groundColor.set('#cdb698');
   c.key.intensity = 0.5; c.key.color.set('#ffe9cc'); c.key.castShadow = false;
   c.fill.color.set('#bcd0ff'); c.fill.intensity = 0.5;
   c.skin.color.set('#dba17c'); c.skin.roughness = 0.75;

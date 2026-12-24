@@ -39,7 +39,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#2a2521');
 scene.fog = new THREE.Fog('#2a2521', 1.6, 4.2);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = room;
 scene.environmentIntensity = 0.35;
 
 const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 20);
@@ -121,7 +122,12 @@ let sim!: TieSim;
 let choreo!: Choreo;
 let ribbon: Ribbon | null = null;
 let fabric = FABRICS[0];
-let tieMat = fabricMaterial(fabric, renderer.capabilities.getMaxAnisotropy(), sewn);
+function tieMaterial(f: typeof fabric) {
+  const m = fabricMaterial(f, renderer.capabilities.getMaxAnisotropy(), sewn);
+  if (sewn) { m.envMap = room; m.envMapIntensity = 0.2; } // the older looks light the whole scene with it instead
+  return m;
+}
+let tieMat = tieMaterial(fabric);
 let step = 0;
 /** one demonstrated move into step `to`; `wait` is a short lead-in so the learner reads the card and sees the path first */
 type Anim = { from: number; to: number; t: number; wait: number; dur: number; move: Move };
@@ -710,7 +716,7 @@ for (const f of FABRICS) {
   b.onclick = () => {
     fabric = f;
     tieMat.dispose();
-    tieMat = fabricMaterial(f, renderer.capabilities.getMaxAnisotropy(), sewn);
+    tieMat = tieMaterial(f);
     if (ribbon) ribbon.mesh.material = tieMat;
     queueThumbs();
     renderKnotList();

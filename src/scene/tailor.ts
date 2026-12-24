@@ -136,10 +136,10 @@ export function buildTailoredBody() {
     body.add(mesh);
     return mesh;
   };
-  const wool = new THREE.MeshStandardMaterial({ color: '#33415f', roughness: 0.95 });
+  const wool = new THREE.MeshLambertMaterial({ color: '#33415f' });
   const leather = new THREE.MeshStandardMaterial({ color: '#5a2c17', roughness: 0.36 });
-  const soleM = new THREE.MeshStandardMaterial({ color: '#2a1810', roughness: 0.7 });
-  const laceM = new THREE.MeshStandardMaterial({ color: '#e9d9b8', roughness: 0.8 });
+  const soleM = new THREE.MeshLambertMaterial({ color: '#2a1810' });
+  const laceM = new THREE.MeshLambertMaterial({ color: '#e9d9b8' });
   const brass = new THREE.MeshStandardMaterial({ color: '#d0a040', roughness: 0.28, metalness: 0.9 });
 
   // ---- torso
@@ -331,7 +331,7 @@ export function oakFloor() {
     }
   }, true);
   t.repeat.set(8 / 2.3, 8 / 1.15);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshStandardMaterial({ map: t, roughness: 0.62 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshLambertMaterial({ map: t }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -1.47;
   floor.receiveShadow = true;
