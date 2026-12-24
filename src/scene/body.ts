@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { torsoAt, bodyFront } from './bodyShape';
+import { neckGeometry } from './head';
+import { woodMaterial } from './wood';
 
 function oxfordTexture(base: string, light: string, dark: string) {
   const S = 128;
@@ -26,8 +28,6 @@ export function makeShirtMaterial() {
   tex.repeat.set(40, 60);
   return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide });
 }
-
-export const skinMaterial = new THREE.MeshStandardMaterial({ color: '#d9a07e', roughness: 0.55 });
 
 /** Elliptic torso built from the shared profile, between y0 (top) and y1 (bottom). */
 function torsoGeometry(y0: number, y1: number, rows: number, cols = 64, offset = 0) {
@@ -141,8 +141,7 @@ export function buildBody(shirt: THREE.Material) {
   body.add(buckle);
 
   // neck
-  const neck = add(new THREE.CylinderGeometry(0.057, 0.06, 0.1, 32, 1, true), skinMaterial, false);
-  neck.position.set(0, 0.03, -0.002);
+  const neck = add(neckGeometry(), woodMaterial, false);
   neck.name = 'neck';
 
   // collar stand, leaf and points

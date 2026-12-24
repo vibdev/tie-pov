@@ -8,8 +8,9 @@ import { Choreo, type Move } from './tie/motion';
 import { TieSim } from './tie/sim';
 import { Ribbon } from './tie/ribbon';
 import { FABRICS, fabricMaterial, tieShadowMaterial, tieUniforms } from './tie/fabric';
-import { buildBody, makeShirtMaterial, skinMaterial } from './scene/body';
+import { buildBody, makeShirtMaterial } from './scene/body';
 import { buildHead } from './scene/head';
+import { woodMaterial } from './scene/wood';
 import { LEFT } from './scene/bodyShape';
 import { initLook, LOOK_IDS } from './looks';
 import { installToneCurve } from './scene/cloth';
@@ -72,14 +73,14 @@ const shirt = makeShirtMaterial();
 const bodyGroup = sewn ? buildTailoredBody() : buildBody(shirt);
 const neck = bodyGroup.getObjectByName('neck')!;
 world.add(bodyGroup);
-const head = buildHead(skinMaterial);
+const head = buildHead(woodMaterial);
 world.add(head);
 /** the shadow under your own chin, where the collar would otherwise look empty */
 const shade = bodyGroup.getObjectByName('shade') ?? new THREE.Object3D();
 let wall: THREE.Object3D = new THREE.Object3D(); // the room behind you: only the mirror and orbit views see it
 
 if (sewn) {
-  dressSewn({ renderer, scene, world, skin: skinMaterial, hemi, key, fill });
+  dressSewn({ renderer, scene, world, wood: woodMaterial, hemi, key, fill });
   wall = world.getObjectByName('wall')!;
 } else {
   // the plain floor the older looks were made for
@@ -989,7 +990,7 @@ if (params.get('cam')) {
   controls.target.set(0, y - 0.03, 0.09);
 }
 // experimental art directions: #look=atelier|woodblock|blueprint|riso|noir
-const look = initLook(params.get('look'), { renderer, scene, world, bodyGroup, head, neck, shirt, skin: skinMaterial, hemi, key, fill, overlay: [guide, ...grabMarkers], knotName: () => def.name });
+const look = initLook(params.get('look'), { renderer, scene, world, bodyGroup, head, neck, shirt, skin: woodMaterial, hemi, key, fill, overlay: [guide, ...grabMarkers], knotName: () => def.name });
 if (params.get('fabric')) {
   const f = FABRICS.find((x) => x.id === params.get('fabric'));
   if (f) (sw.children[FABRICS.indexOf(f)] as HTMLButtonElement).click();

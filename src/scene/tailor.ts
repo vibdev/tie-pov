@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { torsoAt, bodyFront } from './bodyShape';
 import { Seams, weaveMaterial, canvasTexture } from './cloth';
-import { skinMaterial } from './body';
+import { neckGeometry } from './head';
+import { woodMaterial } from './wood';
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -224,8 +225,7 @@ export function buildTailoredBody() {
   }
 
   // ---- neck
-  const neck = add(new THREE.CylinderGeometry(0.057, 0.06, 0.1, 40, 1, true), skinMaterial, false);
-  neck.position.set(0, 0.03, -0.002);
+  const neck = add(neckGeometry(), woodMaterial, false);
   neck.name = 'neck';
   // from your own eyes there is no neck to see, only the shadow under your chin
   const shade = new THREE.Mesh(new THREE.CircleGeometry(0.0655, 48), new THREE.MeshBasicMaterial({
