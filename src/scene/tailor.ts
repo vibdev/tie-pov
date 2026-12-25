@@ -339,25 +339,29 @@ export function oakFloor() {
   return floor;
 }
 
+/** painted boards, `board` pixels wide */
+export function paintBoards(g: CanvasRenderingContext2D, w: number, h: number, board = 64) {
+  g.fillStyle = '#8fa39a'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += board) {
+    const s = g.createLinearGradient(x, 0, x + board, 0);
+    s.addColorStop(0, 'rgba(25,40,38,.42)'); s.addColorStop(0.05, 'rgba(255,255,255,.2)'); s.addColorStop(0.14, 'rgba(255,255,255,0)'); s.addColorStop(0.92, 'rgba(20,40,38,.05)'); s.addColorStop(1, 'rgba(20,40,38,.3)');
+    g.fillStyle = s; g.fillRect(x, 0, board, h);
+  }
+}
+
 /** the wall behind you, seen in the mirror: painted boards with the window's light already on them */
 export function paintedWall() {
   const t = canvasTexture(1024, 1024, (g) => {
-    g.fillStyle = '#8fa39a'; g.fillRect(0, 0, 1024, 1024);
-    for (let x = 0; x < 1024; x += 64) {
-      const s = g.createLinearGradient(x, 0, x + 64, 0);
-      s.addColorStop(0, 'rgba(25,40,38,.42)'); s.addColorStop(0.05, 'rgba(255,255,255,.2)'); s.addColorStop(0.14, 'rgba(255,255,255,0)'); s.addColorStop(0.92, 'rgba(20,40,38,.05)'); s.addColorStop(1, 'rgba(20,40,38,.3)');
-      g.fillStyle = s; g.fillRect(x, 0, 64, 1024);
-    }
+    paintBoards(g, 1024, 1024);
     // the window
     g.save();
     g.filter = 'blur(14px)'; g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(255, 226, 168, 1)';
-    g.transform(1, 0.2, -0.26, 1, 210, 60);
+    g.transform(1, -0.2, -0.16, 1, 186, 144); // it comes from the wearer's left, so it falls away to the right
     for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) g.fillRect(i * 190 + 30, j * 230 - 20, 168, 208);
     g.restore();
   });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: t }));
   wall.position.set(0, 0.05, -1.0);
-  wall.name = 'wall';
   return wall;
 }
 

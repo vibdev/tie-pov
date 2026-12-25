@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { oakFloor, paintedWall, windowGobo } from './tailor';
+import { buildRoom } from './room';
+import { oakFloor, windowGobo } from './tailor';
 
-/** "Sewn In": real cloth by one low morning window. Lights, floor and wall; the shirt is in tailor.ts. */
+/** "Sewn In": real cloth by one low morning window. Lights, floor and room; the shirt is in tailor.ts. */
 export function dressSewn(c: {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; world: THREE.Group; wood: THREE.MeshStandardMaterial;
   hemi: THREE.HemisphereLight; key: THREE.DirectionalLight; fill: THREE.DirectionalLight;
@@ -30,5 +31,7 @@ export function dressSewn(c: {
   sun.shadow.mapSize.setScalar(2048);
   sun.shadow.camera.near = 0.6; sun.shadow.camera.far = 3;
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.0012; sun.shadow.radius = 2;
-  c.world.add(sun, sun.target, oakFloor(), paintedWall());
+  const walls = buildRoom(sun);
+  walls.name = 'wall'; // only the mirror and orbit views see it
+  c.world.add(sun, sun.target, oakFloor(), walls);
 }
