@@ -680,7 +680,7 @@ function renderUI(shown = shownStep()) {
   if ($('step-title').textContent !== s.title) document.querySelector('.words')!.scrollTop = 0;
   $('step-title').textContent = s.title;
   $('step-text').innerHTML = s.text;
-  $('step-tip').innerHTML = s.tip ?? '';
+  $('step-tip').innerHTML = (s.tip ?? '').replaceAll(':</b> ', ':</b>&nbsp;'); // a red label never ends a line alone
   const seqEl = $('knot-seq');
   seqEl.innerHTML = '';
   if (def.sequence) {
