@@ -37,7 +37,7 @@ The app wears "Sewn In": a cotton shirt, ribbed silk and a path sewn in thread. 
 
 - `src/knots/` knot definitions (Fink–Mao sequences, bow tie)
 - `src/tie/` the tie itself: choreography, rope sim, ribbon mesh, fabric
-- `src/scene/` the shirt (`tailor.ts`), cloth shader (`cloth.ts`), path thread (`thread.ts`), light and room (`sewn.ts`), head
+- `src/scene/` the shirt (`tailor.ts`), cloth shader (`cloth.ts`), path thread (`thread.ts`), light (`sewn.ts`), room (`room.ts`), wooden head (`head.ts`, `wood.ts`)
 - `public/fonts/` Bodoni Moda and Jost, both under the SIL Open Font License
 - `src/looks.ts` alternate art directions
 - `scripts/` Playwright screenshot and behaviour checks (`node scripts/check.mjs` against a dev server on port 5199, or set `PORT`)
