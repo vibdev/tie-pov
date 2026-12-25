@@ -305,7 +305,7 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 
 /* ---------- a phone held upright (and tablets): the label sits under the picture ---------- */
 @media (max-width: 960px) {
-  :root { --edge: 12px; --band: 72px; --btn: 48px; }
+  :root { --edge: 12px; --band: 48px; --btn: 40px; }
   #dock {
     position: fixed; z-index: 3; left: 10px; right: 10px; bottom: calc(var(--band) + var(--safe) + 10px); display: flex; flex-direction: column; align-items: center; pointer-events: none;
     max-height: calc(100dvh - var(--band) - var(--safe) - 20px);
@@ -313,28 +313,31 @@ aside#knots .panel-title { margin: 0 10px 8px; }
   #dock > * { pointer-events: auto; }
   #pip { position: relative; left: auto; bottom: auto; align-self: flex-start; flex: none; width: 98px; height: 122px; border-width: 7px; margin: 0 0 18px 2px; }
   #pip span { font-size: 15px; padding: 1px 9px 2px; bottom: -15px; }
-  #stepcard { position: static; width: 100%; max-width: 640px; max-height: calc(100dvh - var(--band) - var(--safe) - 254px); min-height: 0; padding: 21px 22px 20px; outline-offset: -8px; }
-  #step-num { font-size: 16px; }
-  #step-title { font-size: 29px; margin-top: 3px; }
-  #step-text { font-size: 20px; line-height: 1.32; margin-top: 7px; }
-  #step-tip { font-size: 17px; line-height: 1.3; margin-top: 7px; }
+  #stepcard { position: static; width: 100%; max-width: 640px; max-height: calc(100dvh - var(--band) - var(--safe) - 230px); min-height: 0; padding: 16px 19px 15px; outline-offset: -6px; }
+  #step-num { font-size: 15px; }
+  #step-title { font-size: 26px; margin-top: 1px; }
+  #step-text { font-size: 19px; line-height: 1.3; margin-top: 5px; }
+  #step-tip { font-size: 16px; line-height: 1.3; margin-top: 5px; }
   #knot-seq { gap: 3px; }
   #knot-seq span { min-width: 0; font-size: 16px; padding: 5px 4px 6px; }
   .seq-row { gap: 6px; margin-top: 8px; }
-  .controls { gap: 9px; margin-top: 10px; }
-  .controls .primary { height: 52px; font-size: 20px; padding-right: 18px; }
-  #timeline { --knob: 38px; padding-inline: 8px; }
+  .controls { gap: 9px; margin-top: 9px; }
+  .controls .primary { height: 40px; font-size: 18px; padding-right: 18px; }
+  .btn { position: relative; }
+  .btn::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; } /* smaller to look at, not to press */
+  #timeline { --knob: 27px; padding-inline: 8px; background-position: 0 5px, 0 calc(100% - var(--safe) - 5px), 0 0, 0 0, 0 0; }
+  #timeline button::before { height: 5px; }
   #timeline i::before, #timeline i::after { height: 2.8px; top: calc(50% - 1.4px); }
   #knot-btn { left: 10px; top: 12px; padding: 9px 18px 11px 46px; }
   #knot-btn::after { left: 17px; }
   #knot-btn .nm { font-size: 24px; }
-  #settings { top: 16px; }
+  #settings { top: 12px; }
   #settings-panel { width: min(364px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); padding: 18px 20px; grid-template-columns: 1fr; gap: 18px; }
   .toggle { padding: 7px 0; }
   aside#knots { left: 10px; right: 10px; top: 92px; width: auto; max-width: 480px; max-height: calc(100dvh - 104px); padding: 16px 10px 10px; }
   #knot-list li button { grid-template-columns: 74px 1fr auto; gap: 1px 12px; padding: 12px 8px; }
   #knot-list .thumb { width: 74px; height: 74px; }
-  #cam-tools { top: 80px; width: 46px; height: 156px; }
+  #cam-tools { top: 64px; width: 42px; height: 138px; }
   #hint { top: 92px; left: 12px; transform: none; max-width: calc(100vw - 88px); white-space: normal; font-size: 16px; padding: 4px 12px 5px; line-height: 1.3; }
 }
 @media (max-width: 960px) and (min-width: 600px) and (min-height: 561px) {
@@ -349,37 +352,109 @@ aside#knots .panel-title { margin: 0 10px 8px; }
 @media (max-width: 960px) and (max-height: 720px) {
   #cam-tools { height: 122px; }
   #pip { width: 80px; height: 100px; border-width: 6px; }
-  #stepcard { max-height: calc(100dvh - var(--band) - var(--safe) - 212px); }
+  #stepcard { max-height: calc(100dvh - var(--band) - var(--safe) - 190px); }
 }
 @media (max-width: 380px) {
-  :root { --btn: 44px; }
   .controls { gap: 7px; }
   .controls .primary { font-size: 18px; padding-left: 4px; }
-  #stepcard { padding-inline: 19px; }
-  #timeline { --knob: 34px; }
+  #stepcard { padding-inline: 17px; }
+  #timeline { --knob: 26px; }
 }
 
 /* ---------- a phone on its side: the label stands at the right ---------- */
-@media (max-height: 560px) and (min-width: 600px) {
-  :root { --edge: 12px; --band: 48px; --btn: 44px; --cardw: min(400px, 48vw); }
+@media (max-height: 560px) and (min-width: 540px) {
+  :root { --edge: 12px; --band: 38px; --btn: 38px; --cardw: min(390px, 46vw); --cardr: max(10px, env(safe-area-inset-right, 0px)); }
   #dock { display: contents; }
-  #stepcard { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(var(--band) + var(--safe) + 8px); width: var(--cardw); max-width: none; max-height: calc(100dvh - var(--band) - var(--safe) - 18px); padding: 17px 20px 16px; outline-offset: -7px; }
-  #step-title { font-size: 26px; margin-top: 1px; }
-  #step-text { font-size: 19px; line-height: 1.3; margin-top: 5px; }
-  #step-tip { font-size: 16px; line-height: 1.28; margin-top: 5px; }
-  .controls { gap: 8px; margin-top: 7px; }
-  .controls .primary { height: 46px; font-size: 19px; }
-  #timeline { --knob: 30px; }
-  #timeline { background-position: 0 5px, 0 calc(100% - var(--safe) - 5px), 0 0, 0 0, 0 0; }
-  #timeline button::before { height: 5px; }
+  #stepcard { position: fixed; right: var(--cardr); bottom: calc(var(--band) + var(--safe) + 7px); width: var(--cardw); max-width: none; max-height: calc(100dvh - var(--band) - var(--safe) - 14px); padding: 13px 18px 13px; outline-offset: -6px; }
+  #step-title { font-size: 24px; margin-top: 0; }
+  #step-text { font-size: 18px; line-height: 1.28; margin-top: 3px; }
+  #step-tip { font-size: 16px; line-height: 1.22; margin-top: 4px; }
+  .controls { gap: 8px; margin-top: 6px; }
+  .controls .primary { height: 38px; }
+  #timeline { --knob: 23px; background-position: 0 3px, 0 calc(100% - var(--safe) - 3px), 0 0, 0 0, 0 0; }
   #pip { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(var(--band) + var(--safe) + 22px); width: 88px; height: 110px; border-width: 6px; margin: 0; }
   #knot-btn { left: max(10px, env(safe-area-inset-left, 0px)); top: 9px; padding: 6px 16px 8px 42px; }
   #knot-btn .lbl { font-size: 15px; }
   #knot-btn .nm { font-size: 21px; }
-  aside#knots { top: 74px; right: auto; width: 430px; max-height: calc(100dvh - 84px); }
-  #settings { top: 10px; right: calc(var(--cardw) + 26px); }
-  #settings-panel { position: fixed; top: 10px; right: 10px; bottom: 10px; max-height: none; }
-  #cam-tools { top: 66px; right: calc(var(--cardw) + 27px); width: 42px; height: 138px; }
+  aside#knots { left: max(10px, env(safe-area-inset-left, 0px)); top: 74px; right: auto; width: 430px; max-height: calc(100dvh - 74px - max(10px, var(--safe))); }
+  #settings { top: 10px; right: calc(var(--cardr) + var(--cardw) + 10px); }
+  #settings-panel { position: fixed; top: 10px; right: var(--cardr); bottom: max(10px, var(--safe)); max-height: none; }
+  #cam-tools { top: 58px; right: calc(var(--cardr) + var(--cardw) + 9px); width: 40px; height: 126px; }
+  #hint { display: none; }
+}
+
+/* on its side with Safari's tab bar showing there is very little height: the count moves up beside the title */
+@media (max-height: 360px) and (min-width: 540px) {
+  #stepcard { padding-block: 11px; }
+  .kicker { float: right; margin: 5px 0 0 12px; }
+  #step-num { font-size: 14px; }
+  #step-done { display: none; }
+  #step-title { font-size: 22px; }
+  #step-text { font-size: 17px; line-height: 1.26; margin-top: 2px; }
+  #step-tip { font-size: 15px; line-height: 1.2; margin-top: 3px; }
+  .words { padding-bottom: 2px; }
+  .controls { margin-top: 4px; }
+}
+
+/* iPhone Duo, shut and on its side: Safari's bars leave a page 578 wide */
+@media (max-height: 560px) and (min-width: 540px) and (max-width: 640px) {
+  :root { --cardw: 50vw; }
+  #stepcard { padding-inline: 15px; }
+  #pip { width: 66px; height: 82px; border-width: 5px; }
+  #pip span { font-size: 13px; padding: 1px 6px 2px; }
+  .controls { gap: 6px; }
+  .controls .primary { font-size: 16px; padding-left: 4px; }
+}
+
+/* ---------- small screens: once the tie is under way the swing tag gets out of its way; a tap grows it back ---------- */
+@media (max-width: 960px), (max-height: 560px) and (min-width: 540px) {
+  body.tying #knot-btn[aria-expanded='false'] { top: 5px; padding: 12px 11px 12px 29px; } /* the paper is 32px tall, the place to press 44px */
+  body.tying #knot-btn[aria-expanded='false']::before { inset: 6px 0; clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 72%, 0 28%); }
+  body.tying #knot-btn[aria-expanded='false']::after { left: 12px; width: 7px; height: 7px; margin-top: -4px; box-shadow: 0 0 0 2.5px #c89a3e, 0 0 0 3.5px #8a6726; }
+  body.tying #knot-btn[aria-expanded='false'] .lbl { display: none; }
+  body.tying #knot-btn[aria-expanded='false'] .nm { font-size: 17px; line-height: 20px; gap: 4px; }
+  body.tying #knot-btn[aria-expanded='false'] .chev { width: 15px; height: 15px; margin-top: 3px; }
+}
+
+/*
+ * ---------- iPhone Duo, opened: a pattern book ----------
+ * The tie has the left page; the mirror, the words and the buttons have the right one; nothing lies across the fold.
+ * Safari says nothing about the hinge, so the inner screen is known by its size (951 wide; 537 to 669 tall, by how
+ * much of Safari shows). Keep this query the same as `book` in main.ts.
+ */
+@media (min-width: 900px) and (max-width: 1000px) and (min-height: 481px) and (max-height: 720px) and (pointer: coarse) {
+  :root { --band: 46px; --btn: 42px; --mh: clamp(140px, calc(100dvh - 365px), 240px); --mw: calc(var(--mh) * 0.81); }
+  #dock { display: contents; }
+  #dock::before { /* the page. The mirror's picture is in the canvas underneath, so the page has a hole for it */
+    content: ''; position: fixed; z-index: 2; inset: 0 0 0 50%; pointer-events: none;
+    background: linear-gradient(90deg, rgba(90, 60, 20, 0.3), rgba(90, 60, 20, 0.08) 12px, transparent 34px), var(--woven), var(--cream);
+    -webkit-mask: radial-gradient(calc(var(--mw) / 2 - 3px) calc(var(--mh) / 2 - 3px) at 50% calc(14px + var(--mh) / 2), transparent 99%, #000);
+    mask: radial-gradient(calc(var(--mw) / 2 - 3px) calc(var(--mh) / 2 - 3px) at 50% calc(14px + var(--mh) / 2), transparent 99%, #000);
+  }
+  #dock:has(#pip[hidden])::before { -webkit-mask: none; mask: none; }
+  #dock::after { /* the fold, sewn */
+    content: ''; position: fixed; z-index: 2; top: 0; bottom: 0; right: 50%; width: 34px; pointer-events: none;
+    background: linear-gradient(270deg, rgba(50, 28, 8, 0.42), rgba(50, 28, 8, 0.12) 14px, transparent);
+  }
+  #pip { position: fixed; left: calc(75% - var(--mw) / 2); top: 14px; bottom: auto; width: var(--mw); height: var(--mh); border-width: 7px; margin: 0; }
+  #stepcard {
+    position: fixed; left: calc(50% + 30px); right: 24px; top: calc(var(--mh) + 36px); bottom: calc(var(--band) + var(--safe) + 10px); width: auto; max-width: none; max-height: none;
+    padding: 0; background: none; box-shadow: none; outline: 0;
+  }
+  #dock:has(#pip[hidden]) #stepcard { top: 66px; }
+  .words { flex: 1; } /* the buttons stay in one place from move to move */
+  #step-title { font-size: 28px; margin-top: 0; }
+  #step-text { font-size: 20px; line-height: 1.3; margin-top: 4px; }
+  #step-tip { font-size: 17px; line-height: 1.28; margin-top: 5px; }
+  .controls { gap: 10px; margin-top: 8px; }
+  .controls .primary { height: 42px; font-size: 19px; }
+  #timeline { left: 50%; --knob: 27px; background-position: 0 5px, 0 calc(100% - var(--safe) - 5px), 0 0, 0 0, 0 0; box-shadow: none; padding-left: 16px; }
+  #mirror-frame { inset: 0 50% 0 0; }
+  #knot-btn { left: 12px; }
+  #settings { top: 14px; right: 18px; }
+  #settings-panel { position: fixed; left: calc(50% + 12px); right: 12px; top: 12px; bottom: max(12px, var(--safe)); width: auto; max-height: none; }
+  #cam-tools { left: 14px; right: auto; top: auto; bottom: calc(var(--safe) + 14px); width: 42px; height: 138px; }
+  aside#knots { left: 12px; right: auto; top: 80px; width: calc(50vw - 36px); max-height: calc(100dvh - 80px - max(12px, var(--safe))); }
   #hint { display: none; }
 }
 

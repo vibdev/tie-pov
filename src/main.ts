@@ -677,6 +677,7 @@ function renderUI(shown = shownStep()) {
   $('step-num').textContent = `Move ${shown + 1} of ${program.steps.length}`;
   $('step-done').textContent = shown === last && !anim ? 'There. That sits nicely.' : '';
   document.body.classList.toggle('notation', showNotation);
+  document.body.classList.toggle('tying', shown > 0); // on small screens the swing tag shrinks after the first move
   if ($('step-title').textContent !== s.title) document.querySelector('.words')!.scrollTop = 0;
   $('step-title').textContent = s.title;
   $('step-text').innerHTML = s.text;
@@ -830,14 +831,20 @@ window.addEventListener('keydown', (e) => {
  */
 let viewDx = 0, viewDy = 0, viewDxTarget = 0, viewDyTarget = 0;
 /** the card stands at the right (desktop, or a phone on its side) instead of under the picture */
-const sideCard = matchMedia('(min-width: 961px), (max-height: 560px) and (min-width: 600px)');
+const sideCard = matchMedia('(min-width: 961px), (max-height: 560px) and (min-width: 540px)');
+/** iPhone Duo opened: the tie has the left page to itself (the same query as in style.css) */
+const book = matchMedia('(min-width: 900px) and (max-width: 1000px) and (min-height: 481px) and (max-height: 720px) and (pointer: coarse)');
 function frameView(snap = false) {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
   const box = (id: string) => document.getElementById(id)!.getBoundingClientRect(); // all zeros when not displayed
   const card = box('stepcard'), band = box('timeline'), mirror = box('pip');
   viewDxTarget = viewDyTarget = 0;
   freeW = freeH = 1;
-  if (card.height && sideCard.matches) {
+  if (card.height && book.matches) {
+    freeW = 0.44;
+    viewDxTarget = -w / 4;
+    viewDyTarget = view === 'pov' ? 0.03 * h : 0;
+  } else if (card.height && sideCard.matches) {
     // the picture gets the room between the oval mirror and the card, above the button band
     const x0 = mirror.width ? mirror.right * 0.9 : 0;
     const tape = box('cam-tools');
@@ -854,17 +861,22 @@ function frameView(snap = false) {
   if (snap) { viewDx = viewDxTarget; viewDy = viewDyTarget; applyViewOffset(); }
 }
 function applyViewOffset() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
   if (Math.abs(viewDx) > 1 || Math.abs(viewDy) > 1) camera.setViewOffset(w, h, -viewDx, -viewDy, w, h);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
+let settleTimers: number[] = [];
+let sizedW = 0, sizedH = 0;
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = sizedW = canvas.clientWidth, h = sizedH = canvas.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   frameView(true);
   resew();
+  // when a phone is turned or unfolded, Safari moves its bars and safe areas after the last resize event
+  settleTimers.forEach(clearTimeout);
+  settleTimers = [100, 450].map((ms) => window.setTimeout(() => frameView(true), ms));
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1008,6 +1020,8 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 function tick(dt: number) {
+  // Safari can finish turning or unfolding without a last resize event, so go by the canvas itself
+  if (canvas.clientWidth !== sizedW || canvas.clientHeight !== sizedH) resize();
   clock += dt;
   if (Math.abs(viewDyTarget - viewDy) > 0.5 || Math.abs(viewDxTarget - viewDx) > 0.5) {
     viewDx += (viewDxTarget - viewDx) * Math.min(1, dt * 8);
