@@ -76,6 +76,9 @@ ${o.body}
 
 const card = (id: string) => `<li><a href="/${id}/"><img src="/knots/${id}/done.webp" width="640" height="640" alt="" loading="lazy" />${knot(id).name}</a><p>${LEVEL[knot(id).difficulty]}, ${knot(id).size === 'Bow' ? 'bow' : knot(id).size.toLowerCase()}</p></li>`;
 
+/** the pages teach the other knots right-handed, so from the left-handed page a knot opens in the 3D guide, already switched over */
+const leftyCard = (id: string) => `<li><a href="/#knot=${id}&amp;lefty=1"><img src="/knots/left-handed/${id}.webp" width="640" height="640" alt="" loading="lazy" />${knot(id).name}, left-handed</a><p>Opens the 3D guide</p></li>`;
+
 function guide(c: PageCopy, lefty: boolean) {
   const k = knot(c.id);
   const path = lefty ? 'left-handed' : c.id;
@@ -106,7 +109,7 @@ ${steps.map((s, i) => `<li><img src="/knots/${path}/${i + 1}.webp" width="640" h
 <h2>If it goes wrong</h2>
 <dl>${c.fixes.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl>
 <h2>Try next</h2>
-<ul class="cards">${c.next.map(card).join('')}</ul>`,
+<ul class="cards">${c.next.map(lefty ? leftyCard : card).join('')}</ul>`,
     }),
   };
 }
@@ -134,6 +137,10 @@ ${['', ...pages().map((p) => `${p.path}/`)].map((p) => `  <url><loc>${SITE}/${p}
 </urlset>
 `;
 
-/** what scripts/stills.mjs has to photograph */
-export const stills = () => [...COPY.map((c) => ({ dir: c.id, id: c.id, lefty: false })), { dir: 'left-handed', id: LEFTY.id, lefty: true }]
+/** what scripts/stills.mjs has to photograph; with `only`, just the finished knot, under that name */
+export const stills = () => [
+  ...COPY.map((c) => ({ dir: c.id, id: c.id, lefty: false, only: '' })),
+  { dir: 'left-handed', id: LEFTY.id, lefty: true, only: '' },
+  ...LEFTY.next.map((id) => ({ dir: 'left-handed', id, lefty: true, only: id })),
+]
   .map((s) => ({ ...s, steps: knot(s.id).build(s.lefty).steps.length }));

@@ -11,7 +11,7 @@ await vite.close();
 const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const encoder = await browser.newPage(); // turns each picture into WebP
 
-async function shoot({ dir, id, lefty, steps }) {
+async function shoot({ dir, id, lefty, steps, only }) {
   await mkdir(`public/knots/${dir}`, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 480, height: 480 }, deviceScaleFactor: 4 / 3 });
   const open = async (view) => {
@@ -31,15 +31,17 @@ async function shoot({ dir, id, lefty, steps }) {
     }, `data:image/png;base64,${png}`);
     await writeFile(`public/knots/${dir}/${name}.webp`, Buffer.from(webp, 'base64'));
   };
-  await open('pov');
-  for (let i = 0; i < steps - 1; i++) await take(i, String(i + 1));
+  if (!only) {
+    await open('pov');
+    for (let i = 0; i < steps - 1; i++) await take(i, String(i + 1));
+  }
   await open('mirror');
-  await take(steps - 1, String(steps));
+  if (!only) await take(steps - 1, String(steps));
   // the finished knot close up, since its shape is what tells knots apart (a bow already fills the mirror)
   if (id !== 'bow-tie') await page.setViewportSize({ width: 1440, height: 1440 });
-  await take(steps - 1, 'done', id === 'bow-tie' ? undefined : { x: 480, y: 50, width: 480, height: 480 });
+  await take(steps - 1, only || 'done', id === 'bow-tie' ? undefined : { x: 480, y: 50, width: 480, height: 480 });
   await page.close();
-  console.log(`${dir}: ${steps} moves`);
+  console.log(only ? `${dir}: finished ${only}` : `${dir}: ${steps} moves`);
 }
 try {
   // three at a time: quick, without swamping the graphics chip
