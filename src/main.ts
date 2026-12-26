@@ -290,19 +290,20 @@ function rebuildGuide(i: number) {
   }
   const path = choreo.paths[i];
   const st = program.steps[i].state;
-  const s0 = path.ctrlArc[program.steps[i - 1].state.cps.length - 1];
+  const [g0, g1] = program.steps[i].guide ?? [program.steps[i - 1].state.cps.length - 1, st.cps.length - 1];
+  const s0 = path.ctrlArc[g0], s1 = path.ctrlArc[g1];
   // an end that is pulled through falls on down your front: the thread shows that too
   const falls = mk === 'thread' && st.tailKind === 'front';
   const out = !falls ? 0 : st.cps[st.cps.length - 1].p.y > program.knotCenter.y ? 0.05 : 0.045;
   const width = (s: number) => program.width(s + st.headLen);
   const at = (v: typeof view) => (v === 'pov' ? eyeAt(leans(i)) : new THREE.Vector3(0, -0.04, 0.7));
-  thread.sew(path, s0, choreo.routeLen[i] + out, width, perPixel(program.knotCenter), at(view));
+  thread.sew(path, s0, s1 + out, width, perPixel(program.knotCenter), at(view));
   const h = pipEl.clientHeight;
   if (h) {
     posePip();
     const fine = Math.min(1, Math.max(0.55, h / 214));
     insetThread.fineness = fine;
-    insetThread.sew(path, s0, choreo.routeLen[i] + out, width, ((2 * Math.tan((pipCam.fov * Math.PI) / 360) * pipCam.position.distanceTo(program.knotCenter)) / h) * fine, at(pipShows()));
+    insetThread.sew(path, s0, s1 + out, width, ((2 * Math.tan((pipCam.fov * Math.PI) / 360) * pipCam.position.distanceTo(program.knotCenter)) / h) * fine, at(pipShows()));
   }
   guide.visible = showGuide;
 }

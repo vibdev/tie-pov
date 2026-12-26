@@ -31,7 +31,9 @@ export function buildBowTie(lefty: boolean): Program {
   const aHang: CP[] = [cp(L * 0.006, ay, bodyFront(0, ay) + 0.01), cp(L * 0.004, y - 0.012, 0.094, 0.9), a2, a3];
 
   // Short end folded into the front loop (sits on the wearer's right)
-  const zA1 = 0.104, zA2 = 0.097;
+  // (far enough out for the collar's points to stay behind it)
+  const OUT = 0.009;
+  const zA1 = 0.104 + OUT, zA2 = 0.097 + OUT;
   const aBow: CP[] = [
     cp(-L * 0.004, y, zA1, 1),
     cp(-L * 0.03, y, zA1, 1),
@@ -68,37 +70,39 @@ export function buildBowTie(lefty: boolean): Program {
     cp(-L * 0.08, 0.035, 0.125),
     cp(-L * 0.14, 0.02, 0.105),
   ];
-  const drop: CP[] = [cp(0, y + 0.004, 0.111, 0.9), cp(0, y - 0.022, 0.111, 0.9)];
+  const drop: CP[] = [cp(0, y + 0.004, 0.111 + OUT, 0.9), cp(0, y - 0.022, 0.111 + OUT, 0.9)];
   const pushThrough: CP[] = [
-    cp(0, y - 0.034, 0.106, 0.8, X),
-    cp(L * 0.004, y - 0.016, 0.1045, 0.7),
-    cp(L * 0.022, y, 0.104, 1),
-    cp(L * 0.056, y, 0.103, 1),
-    cp(L * 0.065, y, 0.0995, 1, UP),
-    cp(L * 0.056, y, 0.096, 1),
-    cp(L * 0.03, y, 0.096, 1),
-    cp(L * 0.006, y, 0.096, 1),
+    cp(0, y - 0.034, 0.106 + OUT, 0.8, X),
+    cp(L * 0.004, y - 0.016, 0.1045 + OUT, 0.7),
+    cp(L * 0.022, y, 0.104 + OUT, 1),
+    cp(L * 0.056, y, 0.103 + OUT, 1),
+    cp(L * 0.065, y, 0.0995 + OUT, 1, UP),
+    cp(L * 0.056, y, 0.096 + OUT, 1),
+    cp(L * 0.03, y, 0.096 + OUT, 1),
+    cp(L * 0.006, y, 0.096 + OUT, 1),
   ];
 
   const s0 = [...aHang, ...ring, rightCollar];
   const s1 = [...s0, ...crossFront];
   const s2 = [...s1, ...upThrough(0.112)];
-  const base3 = [...aBow, ...ring, rightCollar, ...crossBack, ...upThrough(0.112)];
+  const base3 = [...aBow, ...ring, rightCollar, ...crossBack, ...upThrough(0.112 + OUT)];
   const s3a = [...s0, ...crossFront, ...upThrough(0.112), ...overShoulder];
   const s3 = [...base3, ...overShoulder];
   const s4 = [...base3, ...drop];
   const s5a = [...s4, ...pushThrough.slice(0, 3)];
   const s5 = [...s4, ...pushThrough];
-  // balanced: wings pinched in the middle, the centre knot pulled snug instead of hanging below
+  // balanced: opposite loops are pulled apart, and what hung under the middle bunches up into a small band
   const s6 = clone(s5);
-  for (const c of s6) {
-    if (Math.abs(c.p.x) < 0.075 && c.p.y < 0.0 && c.p.y > y - 0.06) {
-      c.p.z = KB.z + (c.p.z - KB.z) * 0.8 + 0.002;
-      c.p.y = y + (c.p.y - y) * 0.85;
-      if (Math.abs(c.p.x) < 0.016) c.g = Math.min(c.g ?? 1, 0.5);
-      else if (Math.abs(c.p.x) < 0.035) c.g = Math.min(c.g ?? 1, 0.8);
-    }
-  }
+  const wraps = aBow.length + ring.length + 1; // from here on the fabric goes round the middle
+  s6.forEach((c, i) => {
+    const x = Math.abs(c.p.x);
+    if (i > 6 && i < wraps) return; // round the neck
+    if (x < 0.028 && i >= 6) {
+      c.p.y = y + 0.015 * Math.tanh((c.p.y - y) / 0.02);
+      c.g = Math.min(c.g ?? 1, 0.55);
+    } else if (x < 0.035) c.g = Math.min(c.g ?? 1, 0.8); // the wings are pinched next to it
+    else c.p.x *= 1.06;
+  });
 
   const hA = polyLength(aBow) - polyLength(aHang);
   const total = polyLength(s5) + 0.004;
@@ -165,6 +169,8 @@ export function buildBowTie(lefty: boolean): Program {
       title: 'Push it through',
       text: `Open the <b>gap behind the front loop</b>. <b>Push the fold through</b>, out to your <b>${sideName(true)}</b>.`,
       move: 'lay',
+      // the thread stops where the fold comes out; the end doubling back inside it is not a direction to go in
+      guide: [s4.length, s4.length + 3],
       state: st(s5, 0, 'grip', gapPt),
       tip: 'Fiddly, so take your time. Feed the fold in with a finger. Do not pull the tip.',
     },
@@ -173,6 +179,7 @@ export function buildBowTie(lefty: boolean): Program {
       text: 'Tug <b>opposite loops</b> to tighten. Pull the folds to <b>even out the wings</b>.',
       tip: 'Slightly uneven looks better. It shows you tied it.',
       move: 'reshape',
+      bunches: true,
       state: st(s6, 0, null, null),
     },
   ];

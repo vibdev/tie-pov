@@ -32,6 +32,13 @@ export interface Step {
   move: MoveKind;
   /** for 'cinch': matching control points [index in the previous step's route, index in this one] */
   landmarks?: [number, number][];
+  /**
+   * the fabric keeps its place at each control point of the route before (which has as many), and bunches up
+   * where the new route is shorter between them, instead of sliding along it
+   */
+  bunches?: boolean;
+  /** the stretch of the route the thread shows [from, to], as control points, when it is not simply all that is new */
+  guide?: [number, number];
   state: TieState;
   tip?: string;
 }

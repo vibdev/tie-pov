@@ -60,6 +60,8 @@ export class Choreo {
   /** arc length of the route proper */
   routeLen: number[];
   private bulge: number[];
+  /** where on step i's route the fabric at an arc length lies: the same length along, unless the step bunches it */
+  private place: ((s: number) => number)[];
   /**
    * How to tell which face of the fabric shows. While the knot is being tied that simply follows from
    * how the fabric has been folded. The tight route of a finished knot is drawn for its shape alone, so
@@ -79,6 +81,15 @@ export class Choreo {
       return new DensePath([...s.state.cps, ...exitCps(s.state, need, k, this.bulge[i])]);
     });
     this.routeLen = program.steps.map((s, i) => this.paths[i].ctrlArc[s.state.cps.length - 1]);
+    this.place = program.steps.map((s, i) => {
+      if (!s.bunches) return (x: number) => x;
+      const a = this.paths[i - 1].ctrlArc, b = this.paths[i].ctrlArc, n = s.state.cps.length;
+      return (x: number) => {
+        let k = 0;
+        while (k < n - 2 && x > a[k + 1]) k++;
+        return b[k] + ((x - a[k]) * (b[k + 1] - b[k])) / (a[k + 1] - a[k] || 1);
+      };
+    });
     this.faces = program.steps.map((s) => (s.move === 'cinch' ? OUTSIDE : 1));
     // every route's width axis the right way round: its start lies face-out against the chest
     for (const p of this.paths) {
@@ -97,12 +108,13 @@ export class Choreo {
   }
 
   /** hold the fabric along `path` from its start up to arc `upTo`; below `altUpTo`, cross-fade from `alt` */
-  private pinRoute(path: DensePath, headLen: number, upTo: number, alt?: DensePath, altUpTo = 0, w = 1, altEnd = altUpTo, face = 1) {
+  private pinRoute(path: DensePath, headLen: number, upTo: number, alt?: DensePath, altUpTo = 0, w = 1, altEnd = altUpTo, face = 1, place = (s: number) => s) {
     const { sim, P, S, P2, S2 } = this;
     let last = -1;
     for (let i = 0; i < sim.M; i++) {
-      const sp = sim.s(i) - headLen;
+      let sp = sim.s(i) - headLen;
       if (sp < -1e-6) continue;
+      sp = place(sp);
       if (sp > upTo + 1e-6) break;
       let g = path.sample(sp, P, S);
       if (alt && w < 1 && sp <= altUpTo) {
@@ -123,7 +135,7 @@ export class Choreo {
   pose(i: number) {
     this.layers(i);
     this.sim.trustHints = true;
-    const last = this.pinRoute(this.paths[i], this.program.steps[i].state.headLen, this.routeLen[i], undefined, 0, 1, 0, this.faces[i]);
+    const last = this.pinRoute(this.paths[i], this.program.steps[i].state.headLen, this.routeLen[i], undefined, 0, 1, 0, this.faces[i], this.place[i]);
     this.sim.gripIndex = Math.max(0, last);
   }
 
@@ -278,8 +290,9 @@ export class Choreo {
       const u = easeInOut(e);
       let last = 0;
       for (let i = 0; i < sim.M; i++) {
-        const sp = sim.s(i) - st.headLen;
+        let sp = sim.s(i) - st.headLen;
         if (sp < -1e-6) continue;
+        sp = this.place[to](sp);
         if (sp > upTo + 1e-6) break;
         const g = path.sample(sp, P, S);
         const fs = snap.side[i];
