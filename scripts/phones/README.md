@@ -9,7 +9,7 @@ node run.mjs <flow.mjs> <command> [...]       # then every phone whose agent-dev
 
 | Option | Does |
 | --- | --- |
-| `--dist <folder>` | checks that build instead of making one (an old release, for example) |
+| `--dist <folder or URL>` | checks that build instead of making one (an old release, for example), or a server that is already running (`--dist http://localhost:3000`), for apps that are not just files |
 | `--skip-headless` | simulators only |
 | `--only <text>` | only poses whose name contains it: `--only "closed landscape"`. For looking into one failure; a full pass has no `--only` |
 | `--clear-tabs` | first closes **every** Safari tab on those simulators, whoever opened it |
@@ -33,7 +33,7 @@ It exits with 1 if anything failed. Pictures, sheets and `events.ndjson` (every 
 
 ## Your own flow
 
-Two files. `scripts/phones-flow/` in the tie-show repo is a complete example.
+Two files.
 
 **`flow.mjs`** (runs in Node), default export:
 
@@ -43,24 +43,24 @@ Two files. `scripts/phones-flow/` in the tie-show repo is a complete example.
 | `pageScript` | file URL of the page script below |
 | `browser()` | optional: launches Playwright's Chromium |
 | `path` | optional: the page to open, default `/` |
-| `sections` | `[{ name, acts }]`, done in every pose. Each section is one agent-device request, so keep it under about 40 s |
+| `sections` | `[{ name, acts, at, stepwise }]`, done in every pose. Each section is one agent-device request, so keep it under about 40 s. `at` (optional) is a selector to scroll to first. Positions are read once per section, after that scroll, so everything a section taps must be in view together. `stepwise: true` (optional) does one act at a time, for a section that moves what it taps: a form that opens the keyboard, a list that grows. It scrolls to each control, reads its position afresh, and puts the keyboard away in between. About a second more per act |
 | `looks` | optional, for the headless half: `[{ name, shot, go(page) }]` |
 | `pages` | optional: other headless page sizes, `{ name: [width, height, [safe top, right, bottom, left]] }` |
 | `poses` | optional: `{ 'iPhone Duo': [['closed', 'portrait'], ...] }` to change what a phone goes through |
 
 An act has a `name`, one of `tap: '<control>'`, `drag: [x, y]` (in parts of the free space) or `pinch: <scale>`, and optionally `shot` (take a picture, with this file name), `settle` (ms to give the page, default 300), `realTime` (ms more under `--real-time`) and `expect(after, before, memo)`, which returns what is wrong, or something falsy.
 
-**`page.js`** (a classic script added to the page, only in tests) sets `window.__page`:
+**`page.js`** (a classic script added to the page, only in tests) sets `window.__page`. Everything in it is optional:
 
 | Field | |
 | --- | --- |
-| `ready()` | the page can be looked at |
-| `busy()` | 0 at rest; otherwise how far along the running animation is, up to 1 |
+| `ready()` | the page can be looked at. Default: it has loaded |
+| `busy()` | 0 at rest; otherwise how far along the running animation or loading is, up to 1. Without it, an answer that takes a while is looked at too early |
 | `state()` | anything `expect` needs, as plain data |
-| `controls` | `{ name: selector }`: must be on the screen, uncovered, and can be tapped by name |
-| `bare` | selector of the element that is safe to tap and drag on, such as a canvas |
+| `controls` | `{ name: selector }`: must always be on the screen, uncovered, and can be tapped by name. For fixed bars and one-screen apps; things further down a page belong in `places` |
+| `bare` | selector of the element that is safe to tap and drag on, such as a canvas. Default: anything that is not a link, button, field or other control |
 | `places` | optional: more things to tap by name, without checking them |
-| `words` | optional: `[{ within, parts: { name: { selector, optional } } }]`: text that must be there and not be cut by its box |
+| `words` | optional: `[{ within, parts: { name: { selector, optional } } }]`: text that must be there and not be cut by its box (`within`). Only text counts, not decoration that spills over |
 | `apart` | optional: `[[name, selector, name, selector]]`: must not overlap |
 | `inside` | optional: `{ name: selector }`: must be wholly on the screen |
 | `panels` | optional: `[{ name, selector, open() }]`: must fit, or scroll, when open |
@@ -72,7 +72,7 @@ An act has a `name`, one of `tap: '<control>'`, `drag: [x, y]` (in parts of the 
 ## How it is quick, and still sure
 
 - Many touches go in one `agent-device batch`. A separate command per touch costs about half a second extra each time.
-- The page reports when it has come to rest and where every touch landed. A touch that landed elsewhere, or a picture taken before the page was at rest, is never counted: the section is done again on a fresh page (at most three times), with a `note`. After that it is a FAIL.
+- The page reports when it has come to rest and where every touch landed. A touch that landed elsewhere, or a picture taken before the page was at rest, is never counted: the section is done again on a fresh page, act by act (at most three times in all), with a `note`. After that it is a FAIL.
 - Taps go by position, because label presses are refused in landscape Safari. The position on the screen is worked out from one tap on a bare spot, and again whenever the page changes size.
 - Phones are turned and folded with the page open, as people do it. That is what finds pages that do not adjust.
 - The headless half runs first, because it finds most layout bugs in seconds.
@@ -89,8 +89,8 @@ An act has a `name`, one of `tap: '<control>'`, `drag: [x, y]` (in parts of the 
 | `could not be confirmed as the element a tap would reach`, `not hittable` | Label presses are refused in landscape Safari. The engine taps by position instead. |
 | `The panel table of iPhone Duo did not answer`, timeouts of 200 s | The Mac is overloaded: too many phones drawing at once, or phones that have only just booted. Send idle phones home (`<command> home`) and wait. |
 | `Selector matched 2 distinct actionable elements` | Safari has several of the same control, `Close` in the tab view for instance. Press by position. |
-| `note ... done again (the tap landed on X)` | Safari moved its bars after the taps were lined up. It has been dealt with; only a FAIL needs you. |
-| `note ... done again (the picture was taken before the page came to rest)` | The Mac was slow, or that act needs a longer `settle` in the flow. |
+| `note ... done again, act by act (the tap landed on X)` | Safari moved its bars after the taps were lined up, or the page moved the control. It has been dealt with; only a FAIL needs you. If the same section says so in every pose, give it `stepwise: true`. |
+| `note ... done again, act by act (the picture was taken before the page came to rest)` | The Mac was slow, or that act needs a longer `settle` in the flow. |
 | Pages in landscape, or on an open Duo, are shorter than in `PAGES` | Another tab is open, and Safari shows its tab bar. Use `--clear-tabs`. |
 | `Safari can't open the page` in a leftover tab | A run was killed outright. Ctrl-C and SIGTERM close the tab; SIGKILL cannot. Use `--clear-tabs`. |
 
@@ -108,3 +108,4 @@ An act has a `name`, one of `tap: '<control>'`, `drag: [x, y]` (in parts of the 
 - Pictures through `simctl` (agent-device's default) take 3 to 5 s each when several phones use it at once; through the test runner (`captureBackend: 'runner'`) 0.3 to 0.6 s. A phone on its own is as quick with `simctl`.
 - One batch may take 60 s at most.
 - `record stop` saved the film in the current folder although `record start` had been given a path. Check `git status` after trying it.
+- `100vh`, fixed bars and safe areas behave differently in Safari from any headless browser. The headless half cannot find bugs in how Safari itself resizes a page: only the simulators can.

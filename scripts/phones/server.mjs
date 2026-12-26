@@ -7,7 +7,18 @@ import { extname, join, normalize } from 'node:path';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
-/** `dist`: the built site. `pageScript`: file URL of the flow's page script. `log`: a file for every report from the pages. */
+/** the same request, asked of a running server; our scripts could not run under its content policy, so that is left out */
+async function pass(to, req) {
+  const { host, connection, 'accept-encoding': _, ...headers } = req.headers;
+  const body = /GET|HEAD/.test(req.method) ? undefined : Buffer.concat(await Array.fromAsync(req));
+  const r = await fetch(new URL(req.url, to), { method: req.method, headers, body, redirect: 'manual' });
+  const back = Object.fromEntries([...r.headers].filter(([k]) => !/^(content-(encoding|length|security-policy.*)|transfer-encoding|connection|keep-alive)$/.test(k)));
+  if (r.headers.getSetCookie().length) back['set-cookie'] = r.headers.getSetCookie();
+  if (back.location?.startsWith(new URL(to).origin)) back.location = back.location.slice(new URL(to).origin.length) || '/';
+  return { status: r.status, headers: { ...back, 'cache-control': 'no-store' }, data: Buffer.from(await r.arrayBuffer()) };
+}
+
+/** `dist`: the built site, or the http address of a server that is already running it. `pageScript`: file URL of the flow's page script. `log`: a file for every report from the pages. */
 export async function serve(dist, pageScript, { log, port = 0 } = {}) {
   const events = [];
   const waiting = new Set();
@@ -29,11 +40,17 @@ export async function serve(dist, pageScript, { log, port = 0 } = {}) {
       }
       if (url.pathname === '/__line') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n'); lines.set(url.searchParams.get('run'), res); return; }
       if (scripts[url.pathname]) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(await readFile(scripts[url.pathname])); return; }
+      const testing = (html) => (url.searchParams.has('run') ? html.toString().replace(/<\/body>|$/, (end) => `<script src="/__page.js"></script><script src="/__probe.js"></script>${end}`) : html);
+      if (/^https?:/.test(dist)) {
+        const r = await pass(dist, req);
+        res.writeHead(r.status, r.headers).end(/text\/html/.test(r.headers['content-type']) ? testing(r.data) : r.data);
+        return;
+      }
       const path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
-      const file = join(dist, path.endsWith('/') ? `${path}index.html` : path);
-      let data = await readFile(file);
-      if (extname(file) === '.html' && url.searchParams.has('run')) data = data.toString().replace('</body>', '<script src="/__page.js"></script><script src="/__probe.js"></script></body>');
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(data);
+      let file = join(dist, path.endsWith('/') ? `${path}index.html` : path);
+      // an address without a file, as in an app that does its own routing, gets the front page
+      const data = await readFile(file).catch((e) => { if (extname(file)) throw e; file = join(dist, 'index.html'); return readFile(file); });
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(extname(file) === '.html' ? testing(data) : data);
     } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
   });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });

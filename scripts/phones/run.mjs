@@ -1,7 +1,7 @@
 // Checks a site on iPhones, quickly:  node run.mjs <flow.mjs> [options] [<agent-device command> ...]
 //   no commands             the headless layout check only
 //   commands                then the same site in Safari on the simulators they are bound to, all at once
-//   --dist <folder>         check this build instead of making one
+//   --dist <folder or URL>  check this build, or a server that is already running, instead of making one
 //   --skip-headless         simulators only
 //   --clear-tabs            first close EVERY Safari tab on those simulators, whoever opened it
 //   --real-time             never skip through the site's animations
@@ -20,7 +20,7 @@ const flag = (name) => { const i = args.indexOf(name); return i >= 0 && !!args.s
 const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : null; };
 const given = option('--dist'), only = option('--only'), realTime = flag('--real-time'), skipHeadless = flag('--skip-headless'), clear = flag('--clear-tabs');
 const [flowFile, ...commands] = args;
-if (!flowFile) { console.error('usage: node run.mjs <flow.mjs> [--dist <folder>] [--skip-headless] [--clear-tabs] [--real-time] [--only <pose>] [<agent-device command> ...]'); process.exit(2); }
+if (!flowFile) { console.error('usage: node run.mjs <flow.mjs> [--dist <folder or URL>] [--skip-headless] [--clear-tabs] [--real-time] [--only <pose>] [<agent-device command> ...]'); process.exit(2); }
 const { default: flow } = await import(pathToFileURL(resolve(flowFile)));
 const wanted = ([fold, turn]) => !only || `${fold ?? ''} ${turn}`.includes(only);
 const phones = commands.map(phoneOf).map((p) => ({ ...p, poses: (flow.poses?.[p.name] ?? p.poses).filter(wanted) })).filter((p) => p.poses.length);
@@ -29,7 +29,7 @@ if (clear) await Promise.all(phones.map(async (p) => console.log(`${p.name}: ${a
 
 const began = Date.now(), clock = () => `${((Date.now() - began) / 1000).toFixed(0)}s`;
 const out = mkdtempSync(join(tmpdir(), 'phones-'));
-const dist = given ? resolve(given) : await flow.build(join(out, 'site'));
+const dist = given ? (/^https?:/.test(given) ? given : resolve(given)) : await flow.build(join(out, 'site'));
 const server = await serve(dist, flow.pageScript, { log: join(out, 'events.ndjson') });
 const browser = await flow.browser?.();
 // stopped half way: take our tabs with us, or the next run meets a Safari with a taller tab bar

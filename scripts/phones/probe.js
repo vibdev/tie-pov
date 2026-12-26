@@ -3,7 +3,11 @@
 // ?run=<id> names the page. ?hurry=1 lets the site skip through its own animations, except the first one,
 // which is always watched at its real speed; ?hurry=2 skips through all of them.
 (() => {
-  const site = window.__page;
+  // everything a page script may leave out
+  const TOUCHABLE = 'a[href],button,input,select,textarea,label,summary,video,audio,iframe,[role=button],[role=link],[role=tab],[onclick],[contenteditable]';
+  const site = Object.assign(window.__page, { ready: () => document.readyState === 'complete', busy: () => 0, state: () => ({}), controls: {}, ...window.__page });
+  /** nothing happens when this is tapped: the flow's own bare element, or else anything that is not a control */
+  const isBare = (e) => !!e && (site.bare ? e === $(site.bare) : !e.closest(TOUCHABLE));
   const params = new URLSearchParams(location.search), run = params.get('run');
   let realLeft = site.hurry ? ({ 1: 1, 2: 0 }[params.get('hurry')] ?? Infinity) : Infinity;
   const $ = (s) => document.querySelector(s);
@@ -14,6 +18,13 @@
   const controls = Object.entries(site.controls);
   const openPanels = () => (site.panels ?? []).filter((p) => p.open());
 
+  /** where the last line of text in it ends; decoration that spills over on purpose does not count */
+  function textEnd(e) {
+    const range = document.createRange(), walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let end = -Infinity;
+    for (let n; (n = walk.nextNode()); ) if (n.data.trim()) { range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.height) end = Math.max(end, r.bottom); }
+    return end;
+  }
   /** everything wrong with the page as it stands, in words */
   function problems() {
     const bad = [], panels = openPanels();
@@ -25,7 +36,7 @@
       const missing = Object.entries(parts).filter(([, p]) => { const b = box(p.selector); return !p.optional && (!view || view.h < 8 || !b || b.h < 8); });
       for (const [name] of missing) bad.push(`${name} missing`);
       if (!missing.length) for (const [name] of cut) bad.push(`${name} cut`);
-      if (!missing.length && !cut.length && e.scrollHeight - e.clientHeight > 1) bad.push(`the text in ${within} is cut`);
+      if (!missing.length && !cut.length && view && getComputedStyle(e).overflowY !== 'visible' && textEnd(e) > view.b + 2) bad.push(`the text in ${within} is cut`);
     }
     for (const [a, sa, b, sb] of site.apart ?? []) if (hit(box(sa), box(sb))) bad.push(`${a} covers ${b}`);
     if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page scrolls sideways');
@@ -56,7 +67,7 @@
 
   const places = () => Object.fromEntries([...controls, ...Object.entries(site.places ?? {})].map(([n, s]) => { const b = box(s); return [n, b && middle(b)]; }));
   /** the names of everything a touch landed on */
-  const under = (e) => { const path = e.composedPath(); return [...controls, ...Object.entries(site.places ?? {}), ['bare', site.bare]].filter(([, s]) => path.includes($(s))).map(([n]) => n); };
+  const under = (e) => { const path = e.composedPath(); return [...controls, ...Object.entries(site.places ?? {})].filter(([, s]) => path.includes($(s))).map(([n]) => n).concat((site.bare ? path.includes($(site.bare)) : isBare(path[0])) ? 'bare' : []); };
   /**
    * Two spots of bare page, each [x, y, points free around it]: `clear`, to tap and drag on, is the one furthest from
    * everything that lies over it; `tall` has the most room above and below, for the two fingers of a pinch.
@@ -64,10 +75,10 @@
    */
   let spots = null, spotsFor = '';
   function bareSpots() {
-    const key = JSON.stringify([innerWidth, innerHeight, openPanels().length, ...controls.map(([, s]) => box(s))]);
+    const key = JSON.stringify([innerWidth, innerHeight, Math.round(scrollX), Math.round(scrollY), openPanels().length, ...controls.map(([, s]) => box(s))]);
     if (key === spotsFor) return spots;
-    const G = 12, bare = $(site.bare), cols = Math.floor(innerWidth / G), rows = Math.floor((innerHeight - 20) / G);
-    const grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => document.elementFromPoint((c + 0.5) * G, (r + 0.5) * G) === bare));
+    const G = 12, cols = Math.floor(innerWidth / G), rows = Math.floor((innerHeight - 20) / G);
+    const grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => isBare(document.elementFromPoint((c + 0.5) * G, (r + 0.5) * G))));
     const free = (r, c) => !!grid[r]?.[c];
     let clear = null, tall = null;
     for (let r = 1; r < rows - 1; r++) for (let c = 2; c < cols - 2; c++) {
@@ -86,10 +97,21 @@
   const safe = () => { const s = getComputedStyle(ruler); return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat); };
   window.__probe = { problems };
 
+  /** bring something into view: a selector, or @ and the name of a control. Puts the keyboard away first */
+  async function show(what) {
+    const named = what[0] === '@' && what.slice(1), it = $(named ? (site.controls[named] ?? site.places?.[named]) : what);
+    if (it && visualViewport.height * visualViewport.scale < innerHeight - 100) { document.activeElement?.blur(); await new Promise((ok) => setTimeout(ok, 900)); }
+    const b = it?.getBoundingClientRect(), top = named && b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (it && !it.contains(top || null)) it.scrollIntoView({ block: it.offsetHeight > innerHeight ? 'start' : 'center', behavior: 'instant' });
+    say('shown', { found: !!it });
+    poke();
+  }
+
   let queue = Promise.resolve();
   const say = (kind, data = {}) => { const body = JSON.stringify({ run, kind, t: Math.round(performance.now()), ...data }); queue = queue.then(() => fetch('/__report', { method: 'POST', body, keepalive: true })).catch(() => {}); };
   new EventSource(`/__line?run=${run}`).onmessage = (e) => {
     if (e.data === 'close') { say('closing'); setTimeout(() => window.close(), 50); }
+    if (e.data.startsWith('show ')) show(e.data.slice(5));
     if (e.data === 'reload') { if (params.has('hurry')) params.set('hurry', '2'); params.set('again', Date.now()); location.replace(`?${params}`); }
   };
   addEventListener('error', (e) => say('error', { message: e.message }));

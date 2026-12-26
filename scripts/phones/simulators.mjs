@@ -46,7 +46,7 @@ const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SETTLE = 300; // ms given to the page after a touch; one that needs longer is caught and done again with more
 
 /**
- * Walk one phone through all its poses. `sections` is the flow's list of { name, acts }.
+ * Walk one phone through all its poses. `sections` is the flow's list of { name, acts, at, stepwise }.
  * Calls `result(pose, name, problems)` for every line of the report and `note(text)` for what is only worth knowing.
  */
 export async function walk(phone, { server, path = '/', sections, out, result, note, hurry = true }) {
@@ -120,37 +120,48 @@ export async function walk(phone, { server, path = '/', sections, out, result, n
     };
     const picture = (a) => join(out, `${phone.id}-${slug}-${a.shot}.png`);
 
-    /** do a list of acts in one request, then read back from the page's own reports how each one went */
-    async function act(section, all) {
-      let acts = all;
-      for (let go = 1; ; go++) {
-        const latest = server.events.findLast((e) => e.run === run && e.kind === 'rest');
-        if (size !== `${latest.w}x${latest.h}`) { now = latest; await align(); } // Safari moved its bars since
-        // the fingers of a pinch are a fifth of the screen's short side above and below the spot, whatever the scale
-        const need = Math.min(...now.screen) / 5 + 6, room = now.tall[2] >= need;
-        acts = room ? all : all.filter((a) => !a.pinch);
-        const since = server.events.length, steps = [], memo = {}, lines = [], taken = [];
-        for (const a of acts) {
-          steps.push(step(a), wait((a.settle ?? SETTLE) + slow + (fresh && hurry && a === acts[0] ? 2400 : 0) + (hurry ? 0 : a.realTime ?? 0)));
-          // Two ways to take a picture. simctl's is the quicker one for a phone on its own, but takes 3 to 5 s when several
-          // phones use it at once; so only the foldable does, being the slowest phone, and the rest use their test runner's.
-          if (a.shot) steps.push({ command: 'screenshot', input: { path: picture(a), stabilize: false, ...(phone.folds ? {} : { captureBackend: 'runner' }) } });
-        }
-        fresh = false;
-        const b = await agent(phone.command, ['batch', '--json', '--steps', JSON.stringify(steps)]);
+    /**
+     * Do these acts in one request, then read back from the page's own reports how each one went: { trouble } when
+     * they cannot be judged, otherwise a line for each. `at` is what to scroll to first: a selector, or @ and a control's name.
+     */
+    async function attempt(acts, memo, at, alone) {
+      if (at) { // positions are read once, so everything these acts tap must be in view together
+        const since = server.events.length;
+        server.tell(run, `show ${at}`);
+        const shown = await server.wait(run, (e) => e.kind === 'shown', { since, ms: 5000 });
+        if (!shown?.found) return { trouble: `there is no ${at} on the page`, lines: [], taken: [] };
+        now = (await rest(shown.n)) ?? now;
+      }
+      const latest = server.events.findLast((e) => e.run === run && e.kind === 'rest');
+      if (size !== `${latest.w}x${latest.h}`) { now = latest; await align(); } // Safari moved its bars since
+      const since = server.events.length, steps = [];
+      // Two ways to take a picture. simctl's is the quicker one for a phone on its own, but takes 3 to 5 s when several
+      // phones use it at once; so only the foldable does, being the slowest phone, and the rest use their test runner's.
+      const shoot = (a) => ({ command: 'screenshot', input: { path: picture(a), stabilize: false, ...(phone.folds ? {} : { captureBackend: 'runner' }) } });
+      for (const a of acts) {
+        steps.push(step(a), wait((a.settle ?? SETTLE) + slow + (fresh && hurry && a === acts[0] ? 2400 : 0) + (hurry ? 0 : a.realTime ?? 0)));
+        if (a.shot) steps.push(shoot(a));
+      }
+      fresh = false;
+      const send = async (list) => {
+        const b = await agent(phone.command, ['batch', '--json', '--steps', JSON.stringify(list)]);
         let reply = {};
         try { reply = JSON.parse(b.text.slice(b.text.indexOf('{'))); } catch { /* told by b.ok */ }
         for (const r of reply.data?.results ?? []) (cost[r.command] ??= []).push(r.durationMs);
-        // agent-device can answer before the page's last reports are in: wait for every finger, then for the rest after it
-        const fingers = acts.reduce((n, a) => n + (a.pinch ? 2 : 1), 0), downs = new Set();
-        const countDown = (e) => downs.add(e.n).size === fingers;
-        const lastDown = b.ok && (await server.wait(run, (e) => e.kind === 'down' && countDown(e), { since, ms: 3000 }));
-        if (lastDown) await rest(lastDown.n, undefined, 3000);
-        const seen = server.events.slice(since).filter((e) => e.run === run);
-        let trouble = b.ok ? '' : `agent-device: ${reply.error?.message ?? b.text.slice(0, 300)}`, before = now, at = 0, astray = false;
+        return b.ok ? '' : `agent-device: ${reply.error?.message ?? b.text.slice(0, 300)}`;
+      };
+      const refused = await send(steps);
+      // agent-device can answer before the page's last reports are in: wait for every finger, then for the rest after it
+      const fingers = acts.reduce((n, a) => n + (a.pinch ? 2 : 1), 0), downs = new Set();
+      const countDown = (e) => downs.add(e.n).size === fingers;
+      const lastDown = !refused && (await server.wait(run, (e) => e.kind === 'down' && countDown(e), { since, ms: 3000 }));
+      if (lastDown) await rest(lastDown.n, undefined, 3000);
+      const judge = () => {
+        const seen = server.events.slice(since).filter((e) => e.run === run), lines = [], taken = [];
+        let trouble = refused, before = now, next = 0, astray = false, early = false;
         for (const a of acts) {
           if (trouble) break;
-          const d = seen.findIndex((e, i) => i >= at && e.kind === 'down');
+          const d = seen.findIndex((e, i) => i >= next && e.kind === 'down');
           if (d < 0) { trouble = `${a.name}: the tap never reached the page`; break; }
           if (!seen[d].on.includes(a.tap ?? 'bare')) { trouble = `${a.name}: the tap landed on ${seen[d].on[0] ?? 'something else'} at ${Math.round(seen[d].x)},${Math.round(seen[d].y)}`; break; }
           let end = d + 1; // up to the next touch; a pinch is two touches, with nothing at rest between them
@@ -158,26 +169,46 @@ export async function walk(phone, { server, path = '/', sections, out, result, n
           const after = seen.slice(d, end).findLast((e) => e.kind === 'rest');
           if (!after) { trouble = `${a.name}: the page was still moving when it was looked at`; break; }
           if (a.shot) {
-            if (!(statSync(picture(a), { throwIfNoEntry: false })?.mtimeMs >= after.at)) { trouble = `${a.name}: the picture was taken before the page came to rest`; break; }
+            if (!(statSync(picture(a), { throwIfNoEntry: false })?.mtimeMs >= after.at)) { trouble = `${a.name}: the picture was taken before the page came to rest`; early = true; break; }
             taken.push({ file: picture(a), label: `${where}: ${a.name}`, where: slug });
           }
           const wrong = a.expect?.(after, before, memo);
           astray ||= !!wrong;
           lines.push([a.name, [...(wrong ? [wrong] : []), ...after.problems]]);
-          before = after; at = end;
+          before = after; next = end;
         }
-        if (trouble && go < 3) { note(`${phone.name}, ${where}: ${section} done again (${trouble})`); slow = Math.min(1200, slow + 400); if (STUCK.test(trouble)) await revive(phone, note); await reset(); continue; }
+        return { trouble, lines, taken, before, astray, early };
+      };
+      let verdict = judge();
+      // an act on its own can simply have its picture taken again, once the page (or the keyboard) has stopped moving
+      for (let go = 0; alone && verdict.early && go < 4; go++) { await pause(400); if (await send([shoot(acts[0])])) break; await pause(200); verdict = judge(); }
+      return verdict;
+    }
+
+    /** one section of the flow: all in one go, or act by act when it moves the things it taps; done again when it could not be judged */
+    async function act({ name: section, acts: all, at, stepwise }) {
+      for (let go = 1; ; go++) {
+        // the fingers of a pinch are a fifth of the screen's short side above and below the spot, whatever the scale
+        const need = Math.min(...now.screen) / 5 + 6, room = now.tall[2] >= need;
+        const acts = room ? all : all.filter((a) => !a.pinch), memo = {}, lines = [], taken = [];
+        const alone = stepwise || go > 1;
+        let trouble = '', astray = false;
+        for (const [i, part] of (alone ? acts.map((a) => [a]) : [acts]).entries()) {
+          const v = await attempt(part, memo, alone && part[0].tap ? `@${part[0].tap}` : i ? null : at, alone);
+          lines.push(...v.lines); taken.push(...v.taken); trouble = v.trouble; astray ||= v.astray; now = v.before ?? now;
+          if (trouble) break;
+        }
+        if (trouble && go < 3) { note(`${phone.name}, ${where}: ${section} done again, act by act (${trouble})`); slow = Math.min(1200, slow + 400); if (STUCK.test(trouble)) await revive(phone, note); await reset(); continue; }
         for (const [name, problems] of lines) result(where, name, problems);
         if (!room) for (const a of all) if (a.pinch) result(where, a.name, [`not tried: no bare spot is tall enough for two fingers (${now.tall[2]} points free, ${Math.ceil(need)} needed)`]);
         shots.push(...taken);
-        now = before;
-        if (trouble) { result(where, section, [`could not be finished: ${trouble}`]); }
+        if (trouble) result(where, section, [`could not be finished: ${trouble}`]);
         if (trouble || astray) await reset(); // so that one thing gone wrong does not spoil what comes after
         slow = 0;
         return;
       }
     }
-    for (const s of sections) await timed(s.name, () => act(s.name, s.acts));
+    for (const s of sections) await timed(s.name, () => act(s));
     note(`${phone.name} ${where}: page ${now.w}x${now.h}, safe area ${now.safe.join(' ')}, ${now.fps} frames a second`);
   }
   for (const e of server.events) if (e.run === run && e.kind === 'error') result('whole run', 'no page errors', [e.message]);
