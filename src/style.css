@@ -181,6 +181,8 @@ aside#knots, #settings-panel {
 aside#knots { position: fixed; z-index: 6; left: 40px; top: 122px; width: 430px; max-height: calc(100vh - 146px); padding: 20px 16px 16px; }
 aside#knots[hidden] { display: none; }
 aside#knots .panel-title { margin: 0 10px 8px; }
+#knot-pages { display: block; margin: 8px 10px 0; padding: 12px 0 4px; border-top: 2px dashed #d2bd90; color: var(--red); font-size: 18px; font-weight: 600; text-underline-offset: 3px; }
+#knot-pages:focus-visible { outline: 3px solid #1f4fa8; }
 #knot-list { list-style: none; padding: 0; margin: 0; }
 #knot-list li + li { border-top: 2px dashed #d2bd90; }
 #knot-list li button {

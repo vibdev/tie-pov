@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/pages.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "phones": "node scripts/phones/run.mjs scripts/phones-flow/flow.mjs",
+    "stills": "node scripts/stills.mjs",
     "check": "node scripts/check.mjs"
   },
   "dependencies": {

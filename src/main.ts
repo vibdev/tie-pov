@@ -18,7 +18,7 @@ import { buildTailoredBody } from './scene/tailor';
 import { dressSewn } from './scene/sewn';
 import { Thread, stitchedRing } from './scene/thread';
 
-// deep links: #knot=windsor&step=3&view=mirror
+// deep links: #knot=windsor&step=3&view=mirror&lefty=1
 const params = new URLSearchParams(location.hash.slice(1));
 /** #manual=1: time only advances when a script calls tie.tick(), so captures are exact */
 const manual = params.get('manual') === '1';
@@ -984,6 +984,11 @@ function renderPip() {
   renderer.render(pipScene, pipQuadCam);
   renderer.autoClear = true;
   renderer.setViewport(0, 0, size.x, size.y);
+}
+// #lefty=1: open in left-handed mode, as the left-handed page's link does
+if (params.get('lefty') === '1') {
+  lefty = $<HTMLInputElement>('opt-lefty').checked = true;
+  tieGroup.scale.x = -1;
 }
 const startKnot = KNOTS.find((k) => k.id === params.get('knot')) ?? KNOTS[0];
 setView((params.get('view') as typeof view) ?? 'pov');

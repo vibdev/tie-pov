@@ -16,6 +16,10 @@ npm run build    # typecheck + static build into dist/
 
 Pushing to `main` builds and publishes to GitHub Pages (`.github/workflows/pages.yml`).
 
+## Knot pages
+
+`npm run build` also writes a page for each knot (`/half-windsor/`, `/left-handed/`, `/knots/` and so on) and the sitemap. The moves come from `src/knots/`; the other words are in `src/pages/content.ts`. The pictures are in `public/knots/`: run `npm run stills` against a dev server when the scene or a knot changes. `npm run dev` does not serve these pages, so use `npm run build && npm run preview`.
+
 ## Keys
 
 | Key | Does |
@@ -30,7 +34,7 @@ Pushing to `main` builds and publishes to GitHub Pages (`.github/workflows/pages
 
 ## Links
 
-Deep links use the URL hash, e.g. `#knot=windsor&step=3&view=mirror`.
+Deep links use the URL hash, e.g. `#knot=windsor&step=3&view=mirror&lefty=1`.
 The app wears "Sewn In": a cotton shirt, ribbed silk and a path sewn in thread. Older experimental looks for the 3D scene: `#look=atelier`, `woodblock`, `blueprint`, `riso`, `noir`.
 
 ## Code
