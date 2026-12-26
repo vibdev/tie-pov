@@ -1,4 +1,5 @@
-/** the words on each knot's own page; the moves themselves come from the knot, so they always match the 3D guide */
+/** {left} and {right} change places on the left-handed pages: write them so whenever a side is meant.
+ * The words on each knot's own page; the moves themselves come from the knot, so they always match the 3D guide */
 export interface PageCopy {
   /** knot id in the catalogue */
   id: string;
@@ -51,7 +52,7 @@ export const COPY: PageCopy[] = [
     intro: 'The Nicky is an even, medium knot that comes undone by itself: slip the narrow end out and pull, and no knot is left in the tie. It starts seam side out.',
     wear: 'Wear it when you want a tidy triangle without the bulk of a Windsor. It works with most collars. It is a close relative of the Pratt, with a different path behind the knot.',
     fixes: [
-      ['It turned into a Pratt.', 'After the first pass through the neck loop, bring the wide end down to your right for the Nicky. For the Pratt it goes to your left.'],
+      ['It turned into a Pratt.', 'After the first pass through the neck loop, bring the wide end down to your {right} for the Nicky. For the Pratt it goes to your {left}.'],
       ['The seam shows at the end.', 'Hang the tie with the seam facing out before the first move.'],
       ['The triangle is uneven.', 'Snug the knot after the pass through the neck loop, before you wrap the front.'],
     ],
@@ -134,5 +135,5 @@ export const LEFTY: PageCopy = {
     ['The tie ends up too long.', 'Start again with the wide end a few centimetres higher.'],
     ['It still feels awkward.', 'Many left-handers tie the right-handed way, and that is fine. Try both and keep the easier one.'],
   ],
-  next: ['half-windsor', 'pratt', 'bow-tie'],
+  next: COPY.map((c) => c.id).filter((id) => id !== 'four-in-hand'),
 };

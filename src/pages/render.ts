@@ -5,6 +5,7 @@ const SITE = 'https://necktie.fit';
 const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
 const attr = (s: string) => plain(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const knot = (id: string) => KNOTS.find((k) => k.id === id)!;
+const a = (name: string) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 const LEVEL = ['', 'Beginner', 'Easy', 'Intermediate', 'Tricky', 'Advanced'];
 
 const CSS = `
@@ -38,9 +39,16 @@ footer{margin-top:64px;padding-top:20px;padding-bottom:40px;border-top:2px dashe
 @media(max-width:720px){.top{grid-template-columns:1fr;gap:24px;padding-top:28px}.top .pic{max-width:340px}}
 `;
 
+/** where a knot's page is. The left-handed Four-in-Hand is the front page for left-handers. */
+const pathOf = (id: string, lefty: boolean) => (!lefty ? id : id === LEFTY.id ? 'left-handed' : `left-handed/${id}`);
+const sides = (s: string, lefty: boolean) => s.replace(/\{(left|right)\}/g, (_, w) => ((w === 'left') !== lefty ? 'left' : 'right'));
+
 function page(o: { path: string; title: string; description: string; crumb: string; body: string }) {
+  const lefty = o.path.startsWith('left-handed');
+  const home = lefty ? '/#lefty=1' : '/';
+  const all = lefty ? '<a href="/left-handed/#knots">All left-handed knots</a>' : '<a href="/knots/">All knots</a>';
   const url = `${SITE}/${o.path}/`;
-  const crumbs = [['How to tie a tie', `${SITE}/`], ...(o.path === 'knots' ? [] : [['Knots', `${SITE}/knots/`]]), [o.crumb, url]];
+  const crumbs = [['How to tie a tie', `${SITE}/`], ...(o.path === 'knots' ? [] : [['Knots', `${SITE}/knots/`]]), ...(o.path.startsWith('left-handed/') ? [['Left-handed', `${SITE}/left-handed/`]] : []), [o.crumb, url]];
   const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
   return `<!doctype html>
 <html lang="en">
@@ -64,40 +72,39 @@ function page(o: { path: string; title: string; description: string; crumb: stri
 <style>${CSS}</style>
 </head>
 <body>
-<header><a class="brand" href="/">Tie POV</a><nav><a href="/knots/">All knots</a></nav></header>
+<header><a class="brand" href="${home}">Tie POV</a><nav>${all}</nav></header>
 <main>
 ${o.body}
 </main>
-<footer><p>Free, with no sign-up. <a href="/">Open the 3D guide</a>, see <a href="/knots/">all ten knots</a>, or <a href="/left-handed/">tie a tie left-handed</a>.</p></footer>
+<footer><p>Free, with no sign-up. <a href="${home}">Open the 3D guide</a>, ${lefty ? 'see <a href="/left-handed/#knots">every knot left-handed</a>, or go to <a href="/knots/">the right-handed guides</a>' : 'see <a href="/knots/">all ten knots</a>, or <a href="/left-handed/">tie a tie left-handed</a>'}.</p></footer>
 </body>
 </html>
 `;
 }
 
-const card = (id: string) => `<li><a href="/${id}/"><img src="/knots/${id}/done.webp" width="640" height="640" alt="" loading="lazy" />${knot(id).name}</a><p>${LEVEL[knot(id).difficulty]}, ${knot(id).size === 'Bow' ? 'bow' : knot(id).size.toLowerCase()}</p></li>`;
-
-/** the pages teach the other knots right-handed, so from the left-handed page a knot opens in the 3D guide, already switched over */
-const leftyCard = (id: string) => `<li><a href="/#knot=${id}&amp;lefty=1"><img src="/knots/left-handed/${id}.webp" width="640" height="640" alt="" loading="lazy" />${knot(id).name}, left-handed</a><p>Opens the 3D guide</p></li>`;
+const card = (id: string, lefty = false) => `<li><a href="/${pathOf(id, lefty)}/"><img src="/knots/${pathOf(id, lefty)}/done.webp" width="640" height="640" alt="" loading="lazy" />${knot(id).name}</a><p>${LEVEL[knot(id).difficulty]}, ${knot(id).size === 'Bow' ? 'bow' : knot(id).size.toLowerCase()}</p></li>`;
 
 function guide(c: PageCopy, lefty: boolean) {
   const k = knot(c.id);
-  const path = lefty ? 'left-handed' : c.id;
+  const path = pathOf(c.id, lefty);
+  const first = c === LEFTY; // about tying left-handed at all, not only about its knot
   const steps = k.build(lefty).steps;
-  const heading = lefty ? 'How to tie a tie left-handed' : `How to tie a ${c.called}`;
+  const heading = first ? 'How to tie a tie left-handed' : lefty ? `How to tie ${k.kind === 'bow' ? 'a bow tie' : a(`${k.name} knot`)} left-handed` : `How to tie ${a(c.called)}`;
   const app = `/#knot=${c.id}${lefty ? '&amp;lefty=1' : ''}`;
   const facts = [`${steps.length} moves`, LEVEL[k.difficulty], k.kind === 'bow' ? '' : `${k.size} knot`, k.kind === 'bow' ? '' : k.symmetric ? 'Even shape' : 'Slightly crooked shape'].filter(Boolean).join(' · ');
   return {
     path,
     html: page({
       path,
-      crumb: lefty ? 'Left-handed' : k.name,
-      title: `${lefty ? 'How to Tie a Tie Left-Handed' : `How to Tie a ${k.kind === 'bow' ? 'Bow Tie' : `${k.name} Knot`}`}: Pictures From Your Own View`,
-      description: `${heading} in ${steps.length} moves. Every picture is what you see looking down at your own ${k.kind === 'bow' ? 'collar' : 'tie'}, so left and right are never swapped. With a free 3D guide.`,
+      crumb: first ? 'Left-handed' : k.name,
+      title: `${first ? 'How to Tie a Tie Left-Handed' : `How to Tie ${a(k.kind === 'bow' ? 'Bow Tie' : `${k.name} Knot`)}${lefty ? ' Left-Handed' : ''}`}: Pictures From Your Own View`,
+      description: `${heading} in ${steps.length} moves. Every picture is what you see looking down at your own ${k.kind === 'bow' ? 'collar' : 'tie'}, ${lefty ? 'with every side already swapped for left-handers' : 'so left and right are never swapped'}. With a free 3D guide.`,
       body: `<div class="top"><div>
 <h1>${heading}</h1>
-<p>${c.intro}</p>
+<p>${c.intro}</p>${lefty && !first ? `\n<p>These steps are for left-handers: the ${k.kind === 'bow' ? 'longer' : 'wide'} end starts on your left, and your left hand does the work.</p>` : ''}
 <p class="facts">${facts}</p>
 <p><a class="go" href="${app}">Tie it with the 3D guide</a></p>
+<p>${lefty ? `Right-handed? <a href="/${c.id}/">Use these steps</a>.` : `Left-handed? <a href="/${pathOf(c.id, true)}/">Use these steps</a>.`}</p>
 </div><img class="pic" src="/knots/${path}/done.webp" width="640" height="640" alt="A finished ${k.name}${k.kind === 'bow' ? '' : ' knot'}, seen in the mirror" fetchpriority="high" /></div>
 <h2>Step by step</h2>
 <p>Each picture is what you see when you look down at yourself. Your left is on the left. The gold thread shows where the ${k.kind === 'bow' ? 'end' : 'wide end'} went. The last picture is in the mirror.</p>
@@ -107,9 +114,9 @@ ${steps.map((s, i) => `<li><img src="/knots/${path}/${i + 1}.webp" width="640" h
 <h2>When to wear it</h2>
 <p>${c.wear}</p>
 <h2>If it goes wrong</h2>
-<dl>${c.fixes.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl>
-<h2>Try next</h2>
-<ul class="cards">${c.next.map(lefty ? leftyCard : card).join('')}</ul>`,
+<dl>${c.fixes.map(([q, answer]) => `<dt>${q}</dt><dd>${sides(answer, lefty)}</dd>`).join('')}</dl>
+<h2 id="knots">${first ? 'More knots, left-handed' : 'Try next'}</h2>
+<ul class="cards">${c.next.map((id) => card(id, lefty)).join('')}</ul>`,
     }),
   };
 }
@@ -128,7 +135,7 @@ const hub = () => ({
 });
 
 export function pages() {
-  return [hub(), ...COPY.map((c) => guide(c, false)), guide(LEFTY, true)];
+  return [hub(), ...COPY.map((c) => guide(c, false)), guide(LEFTY, true), ...COPY.filter((c) => c.id !== LEFTY.id).map((c) => guide(c, true))];
 }
 
 export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
@@ -137,10 +144,5 @@ ${['', ...pages().map((p) => `${p.path}/`)].map((p) => `  <url><loc>${SITE}/${p}
 </urlset>
 `;
 
-/** what scripts/stills.mjs has to photograph; with `only`, just the finished knot, under that name */
-export const stills = () => [
-  ...COPY.map((c) => ({ dir: c.id, id: c.id, lefty: false, only: '' })),
-  { dir: 'left-handed', id: LEFTY.id, lefty: true, only: '' },
-  ...LEFTY.next.map((id) => ({ dir: 'left-handed', id, lefty: true, only: id })),
-]
-  .map((s) => ({ ...s, steps: knot(s.id).build(s.lefty).steps.length }));
+/** what scripts/stills.mjs has to photograph */
+export const stills = () => [false, true].flatMap((lefty) => COPY.map((c) => ({ dir: pathOf(c.id, lefty), id: c.id, lefty, steps: knot(c.id).build(lefty).steps.length })));

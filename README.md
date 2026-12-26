@@ -18,7 +18,7 @@ Pushing to `main` builds and publishes to GitHub Pages (`.github/workflows/pages
 
 ## Knot pages
 
-`npm run build` also writes a page for each knot (`/half-windsor/`, `/left-handed/`, `/knots/` and so on) and the sitemap. The moves come from `src/knots/`; the other words are in `src/pages/content.ts`. The pictures are in `public/knots/`: run `npm run stills` against a dev server when the scene or a knot changes. `npm run dev` does not serve these pages, so use `npm run build && npm run preview`.
+`npm run build` also writes a page for each knot (`/half-windsor/`, `/left-handed/half-windsor/`, `/knots/` and so on) and the sitemap. The moves come from `src/knots/`; the other words are in `src/pages/content.ts`. The pictures are in `public/knots/`: run `npm run stills` against a dev server when the scene or a knot changes. `npm run dev` does not serve these pages, so use `npm run build && npm run preview`.
 
 ## Keys
 
