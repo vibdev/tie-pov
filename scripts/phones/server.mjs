@@ -1,0 +1,60 @@
+// Serves a built site to the test browsers. For a page opened with ?run=<id> it adds probe.js and the site's
+// own page script, which report back what the page really looks like. The site's files are never changed.
+import { appendFile } from 'node:fs';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
+
+/** `dist`: the built site. `pageScript`: file URL of the flow's page script. `log`: a file for every report from the pages. */
+export async function serve(dist, pageScript, { log, port = 0 } = {}) {
+  const events = [];
+  const waiting = new Set();
+  const lines = new Map(); // run -> an open line to its page
+  const scripts = { '/__probe.js': new URL('./probe.js', import.meta.url), '/__page.js': pageScript };
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    try {
+      if (req.method === 'POST' && url.pathname === '/__report') {
+        let body = '';
+        for await (const part of req) body += part;
+        res.writeHead(204).end();
+        const e = JSON.parse(body);
+        Object.assign(e, { at: Date.now() - (e.ago ?? 0), n: events.length }); // `ago`: it had already been so for that long
+        events.push(e);
+        if (log) appendFile(log, `${JSON.stringify(e)}\n`, () => {});
+        for (const look of [...waiting]) look(e);
+        return;
+      }
+      if (url.pathname === '/__line') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n'); lines.set(url.searchParams.get('run'), res); return; }
+      if (scripts[url.pathname]) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(await readFile(scripts[url.pathname])); return; }
+      const path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+      const file = join(dist, path.endsWith('/') ? `${path}index.html` : path);
+      let data = await readFile(file);
+      if (extname(file) === '.html' && url.searchParams.has('run')) data = data.toString().replace('</body>', '<script src="/__page.js"></script><script src="/__probe.js"></script></body>');
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(data);
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
+  return {
+    base: `http://127.0.0.1:${server.address().port}`,
+    events,
+    /** the first event from `run` at or after position `since` that passes `test`; null after `ms` */
+    wait(run, test, { since = 0, ms = 8000 } = {}) {
+      const fits = (e) => e.run === run && e.n >= since && test(e);
+      const had = events.find(fits);
+      if (had) return Promise.resolve(had);
+      return new Promise((done) => {
+        const end = (e) => { clearTimeout(timer); waiting.delete(look); done(e); };
+        const look = (e) => { if (fits(e)) end(e); };
+        const timer = setTimeout(() => end(null), ms);
+        waiting.add(look);
+      });
+    },
+    /** say something to the page of `run`; it knows 'close' (its own tab) and 'reload' */
+    tell(run, word) { lines.get(run)?.write(`data: ${word}\n\n`); },
+    tellAll(word) { for (const line of lines.values()) line.write(`data: ${word}\n\n`); },
+    close: () => { server.closeAllConnections(); server.close(); },
+  };
+}

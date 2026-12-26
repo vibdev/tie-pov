@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "phones": "node scripts/phones/run.mjs scripts/phones-flow/flow.mjs",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

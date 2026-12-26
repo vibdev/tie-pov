@@ -40,4 +40,5 @@ The app wears "Sewn In": a cotton shirt, ribbed silk and a path sewn in thread. 
 - `src/scene/` the shirt (`tailor.ts`), cloth shader (`cloth.ts`), path thread (`thread.ts`), light (`sewn.ts`), room (`room.ts`), wooden head (`head.ts`, `wood.ts`)
 - `public/fonts/` Bodoni Moda and Jost, both under the SIL Open Font License
 - `src/looks.ts` alternate art directions
-- `scripts/` Playwright screenshot and behaviour checks (`node scripts/check.mjs` against a dev server on port 5199, or set `PORT`)
+- `scripts/` Playwright screenshot and behaviour checks (`npm run check` against a dev server on port 5199, or set `PORT`)
+- `scripts/phones/` checks a site on iPhone simulators; `scripts/phones-flow/` says what to do on this one (`npm run phones`)
