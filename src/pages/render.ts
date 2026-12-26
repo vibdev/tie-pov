@@ -76,7 +76,7 @@ function page(o: { path: string; title: string; description: string; crumb: stri
 <main>
 ${o.body}
 </main>
-<footer><p>Free, with no sign-up. <a href="${home}">Open the 3D guide</a>, ${lefty ? 'see <a href="/left-handed/#knots">every knot left-handed</a>, or go to <a href="/knots/">the right-handed guides</a>' : 'see <a href="/knots/">all ten knots</a>, or <a href="/left-handed/">tie a tie left-handed</a>'}.</p></footer>
+<footer><p><a href="${home}">Open the 3D guide</a>, ${lefty ? 'see <a href="/left-handed/#knots">every knot left-handed</a>, or go to <a href="/knots/">the right-handed guides</a>' : 'see <a href="/knots/">all ten knots</a>, or <a href="/left-handed/">tie a tie left-handed</a>'}.</p></footer>
 </body>
 </html>
 `;
